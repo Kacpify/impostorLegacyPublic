@@ -46,6 +46,9 @@ class FunkinGame extends flixel.FlxGame
 		
 		// Finally assign and create the new state
 		_state = _nextState.createInstance();
+		#if switch
+		Logger.log('STATE_CREATE ${Type.getClassName(Type.getClass(_state))}', NOTICE);
+		#end
 		
 		#if MODS_ALLOWED
 		if (Mods.currentModConfig != null && Mods.currentModConfig.stateRedirects != null)

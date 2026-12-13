@@ -24,6 +24,10 @@ class FileUtil
 {
 	public static function browseForFile(options:BrowseOptions, ?onSelect:String->Void, ?onCancel:Void->Void)
 	{
+		#if switch
+		if (onCancel != null) onCancel();
+		return;
+		#else
 		final title = options.title;
 		final filters = options.typeFilter;
 		final startPath = options.defaultSearch;
@@ -38,10 +42,15 @@ class FileUtil
 				if (onCancel != null) onCancel();
 			}
 		}, @:privateAccess @:nullSafety(Off) File.__getFilterTypes(filters), startPath);
+		#end
 	}
 	
 	public static function browseForMultipleFiles(options:BrowseOptions, ?onSelect:Array<String>->Void, ?onCancel:Void->Void)
 	{
+		#if switch
+		if (onCancel != null) onCancel();
+		return;
+		#else
 		final title = options.title;
 		final filters = options.typeFilter;
 		final startPath = options.defaultSearch;
@@ -56,10 +65,15 @@ class FileUtil
 				if (onCancel != null) onCancel();
 			}
 		}, @:privateAccess @:nullSafety(Off) File.__getFilterTypes(filters), startPath, true);
+		#end
 	}
 	
 	public static function saveFile(data:Dynamic, ?fileName:String, ?onSelect:String->Void, ?onCancel:Void->Void)
 	{
+		#if switch
+		if (onCancel != null) onCancel();
+		return;
+		#else
 		if (data == null) return;
 		
 		var filters = null;
@@ -81,6 +95,7 @@ class FileUtil
 				if (onCancel != null) onCancel();
 			}
 		}, filters, fileName);
+		#end
 	}
 	
 	public static function saveFileToPath(data:Dynamic, path:String, ensureDirectory:Bool = true):Bool
@@ -92,7 +107,7 @@ class FileUtil
 				FileSystem.createDirectory(path.directory());
 			}
 			
-			Bytes.toFile(path, dynamicToBytes(data));
+				File.saveBytes(path, dynamicToBytes(data));
 			return true;
 		}
 		catch (e)

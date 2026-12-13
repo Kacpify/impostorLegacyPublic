@@ -48,19 +48,23 @@ class CutsceneHandler extends FlxBasic
 		cutsceneTime += elapsed;
 		if (endTime <= cutsceneTime)
 		{
-			finishCallback();
+			if (finishCallback != null) finishCallback();
 			if (finishCallback2 != null) finishCallback2();
 			
+			// Remove from the state before destroying. Destroying a member that the
+			// state still updates can render a destroyed graphic.
 			for (spr in objects)
 			{
+				if (spr == null) continue;
 				spr.kill();
 				PlayState.instance.remove(spr);
 				spr.destroy();
 			}
 			
+			objects.resize(0);
 			kill();
-			destroy();
 			PlayState.instance.remove(this);
+			destroy();
 		}
 		
 		while (timedEvents.length > 0 && timedEvents[0][0] <= cutsceneTime)

@@ -97,13 +97,19 @@ class HenryState extends MusicBeatState
 			});
 		});
 		add(video);
-		video.onEnd(options, true);
-		if (video.load(Paths.video(Paths.sanitize('henry/henryIntro')))) video.delayAndStart();
+		if (video.load(Paths.video(Paths.sanitize('henry/henryIntro'))))
+		{
+			video.onEnd(options, true);
+			video.delayAndStart();
+		}
+		else options();
 		
 		optionsObjs = [mic, sock, stare];
 	}
 	
 	var over:Bool = false;
+	var curSelected:Int = 0;
+	var padSelected:Bool = #if switch true #else false #end;
 	
 	override function update(elapsed:Float)
 	{
@@ -111,44 +117,96 @@ class HenryState extends MusicBeatState
 		
 		if (canClick)
 		{
-			for (i in [mic, sock, stare])
+			if (controls.UI_LEFT_P || controls.UI_UP_P)
 			{
-				if (FlxG.mouse.overlaps(i))
-				{
-					if (!over)
-					{
-						over = true;
-						FlxG.sound.play(Paths.sound('henrycutscene/' + objNames[i.ID]), 0.6);
-						i.animation.play('select', true);
-					}
-					else if (FlxG.mouse.pressed)
-					{
-						fail(objNames[i.ID]);
-					}
-				}
-				else
-				{
-					if (i.animation.curAnim != null) i.animation.play('deselect', true);
-				}
+				padSelected = true;
+				curSelected = FlxMath.wrap(curSelected - 1, 0, optionsObjs.length - 1);
+				FlxG.sound.play(Paths.sound('henrycutscene/' + objNames[curSelected]), 0.6);
+			}
+			else if (controls.UI_RIGHT_P || controls.UI_DOWN_P)
+			{
+				padSelected = true;
+				curSelected = FlxMath.wrap(curSelected + 1, 0, optionsObjs.length - 1);
+				FlxG.sound.play(Paths.sound('henrycutscene/' + objNames[curSelected]), 0.6);
 			}
 			
-			if (!FlxG.mouse.overlaps(stare) && !FlxG.mouse.overlaps(mic) && !FlxG.mouse.overlaps(sock)) over = false; // i feel like this kind of sucks but whatever
+			if (FlxG.mouse.justMoved) padSelected = false;
+			
+			#if switch
+			if (funkin.nx.NXControllerManager.touchJustPressed)
+			{
+				for (i in [mic, sock, stare])
+				{
+					if (funkin.nx.NXControllerManager.touchOverlaps(i))
+					{
+						curSelected = i.ID;
+						fail(objNames[i.ID]);
+						return;
+					}
+				}
+			}
+			#end
+			
+			if (padSelected)
+			{
+				for (i in [mic, sock, stare])
+				{
+					if (i.ID == curSelected)
+					{
+						if (i.animation.curAnim == null || i.animation.curAnim.name != 'select') i.animation.play('select', true);
+					}
+					else
+					{
+						if (i.animation.curAnim == null || i.animation.curAnim.name != 'deselect') i.animation.play('deselect', true);
+					}
+				}
+				
+				if (controls.ACCEPT)
+				{
+					fail(objNames[curSelected]);
+					return;
+				}
+			}
+			else
+			{
+				for (i in [mic, sock, stare])
+				{
+					if (FlxG.mouse.overlaps(i))
+					{
+						if (!over)
+						{
+							over = true;
+							FlxG.sound.play(Paths.sound('henrycutscene/' + objNames[i.ID]), 0.6);
+							i.animation.play('select', true);
+						}
+						else if (FlxG.mouse.pressed)
+						{
+							fail(objNames[i.ID]);
+						}
+					}
+					else
+					{
+						if (i.animation.curAnim != null) i.animation.play('deselect', true);
+					}
+				}
+				
+				if (!FlxG.mouse.overlaps(stare) && !FlxG.mouse.overlaps(mic) && !FlxG.mouse.overlaps(sock)) over = false; // i feel like this kind of sucks but whatever
+			}
 		}
 	}
 	
 	function fail(selection:String)
 	{
 		canClick = false;
-		switch (selection)
+		final startSong = selection == 'mic';
+		if (startSong) FlxG.mouse.visible = false;
+		if (video.load(Paths.video(Paths.sanitize('henry/' + selection))))
 		{
-			case 'mic':
-				FlxG.mouse.visible = false;
-				video.onEnd(startWeek, true);
-			default:
-				video.onEnd(reset, true);
+			video.onEnd(startSong ? startWeek : reset, true);
+			video.delayAndStart();
 		}
-		
-		if (video.load(Paths.video(Paths.sanitize('henry/' + selection)))) video.delayAndStart();
+		else if (startSong) startWeek();
+		else reset();
 	}
 	
 	function options():Void

@@ -96,6 +96,15 @@ class TitleState extends MusicBeatState
 		persistentUpdate = true;
 		
 		FlxG.mouse.visible = true;
+		#if switch
+		skipIntro();
+		FlxTimer.wait(0.75, () -> {
+			if (FlxG.state != this || transitioning) return;
+			transitioning = true;
+			MainMenuState.fromTitle = true;
+			FlxG.switchState(MainMenuState.new);
+		});
+		#end
 	}
 	
 	function startIntro()
@@ -177,7 +186,8 @@ class TitleState extends MusicBeatState
 			return;
 		}
 		
-		final pressedEnter:Bool = FlxG.gamepads.lastActive?.justPressed.START || FlxG.keys.justPressed.ENTER || controls.ACCEPT || FlxG.mouse.justPressed;
+		final pressedEnter:Bool = FlxG.gamepads.lastActive?.justPressed.START || FlxG.keys.justPressed.ENTER || controls.ACCEPT || FlxG.mouse.justPressed
+			#if switch || funkin.nx.NXControllerManager.justPressed(PLUS) || funkin.nx.NXControllerManager.touchJustPressed #end;
 		
 		if (!transitioning && skippedIntro)
 		{
@@ -335,7 +345,9 @@ class TitleState extends MusicBeatState
 			if (logo != null) logo.alpha = 1;
 			if (titleText != null) titleText.alpha = 1;
 			
+			#if !switch
 			FlxG.camera.flash(FlxColor.WHITE, 4);
+			#end
 			
 			skippedIntro = true;
 		}

@@ -14,6 +14,9 @@
 #include <windows.h>
 #include <psapi.h>
 
+#elif defined(__SWITCH__)
+#include <switch.h>
+
 #elif defined(__unix__) || defined(__unix) || defined(unix) || (defined(__APPLE__) && defined(__MACH__))
 #include <unistd.h>
 #include <sys/resource.h>
@@ -47,6 +50,13 @@ size_t getCurrentRSS( )
     PROCESS_MEMORY_COUNTERS info;
     GetProcessMemoryInfo( GetCurrentProcess( ), &info, sizeof(info) );
     return (size_t)info.WorkingSetSize;
+
+#elif defined(__SWITCH__)
+    /* Nintendo Switch (libnx) ---------------------------------- */
+    u64 mem = 0;
+    if (R_SUCCEEDED(svcGetInfo(&mem, InfoType_UsedMemorySize, CUR_PROCESS_HANDLE, 0)))
+        return (size_t)mem;
+    return (size_t)0L;
 
 #elif defined(__APPLE__) && defined(__MACH__)
     /* OSX ------------------------------------------------------ */

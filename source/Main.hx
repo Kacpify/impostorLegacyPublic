@@ -23,7 +23,7 @@ class Main extends Sprite
 			width: 1280,
 			height: 720,
 			fps: 60,
-			skipSplash: #if debug true #else false #end,
+			skipSplash: #if (debug || switch) true #else false #end,
 			startFullScreen: false,
 			initialState: funkin.states.TitleState
 		};
@@ -39,8 +39,23 @@ class Main extends Sprite
 	{
 		super();
 		
+		#if switch
+		funkin.nx.SwitchSystem.init();
+		funkin.nx.SwitchSystem.configureSaveStorage();
+		funkin.backend.Logger.startRunLog();
+		funkin.FunkinAssets.configureSwitchAssetLoading();
+		funkin.backend.Logger.log(
+			'Switch runtime: applet=${funkin.nx.SwitchSystem.isRunningAsApplet()} docked=${funkin.nx.SwitchSystem.isConsoleDocked()}',
+			funkin.backend.Logger.Severity.NOTICE);
+		#end
+
 		funkin.Mods.updateModList();
 		funkin.Mods.loadTopMod();
+		#if switch
+		funkin.backend.Logger.log(
+			'Mods directory: ${funkin.nx.SwitchSystem.SD_MODS_DIR}; detected=${funkin.Mods.all.join(",")}; enabled=${funkin.Mods.enabled.join(",")}',
+			funkin.backend.Logger.Severity.NOTICE);
+		#end
 		
 		#if (CRASH_HANDLER && !debug)
 		funkin.backend.CrashHandler.init();
@@ -55,6 +70,11 @@ class Main extends Sprite
 		
 		// load save data before creating FlxGame
 		ClientPrefs.loadDefaultKeys();
+		#if switch
+		funkin.nx.SwitchSystem.ensureDir('${funkin.nx.SwitchSystem.SAVES_DIR}/${funkin.utils.CoolUtil.getSavePath()}');
+		funkin.nx.SwitchSystem.ensureDir('${funkin.nx.SwitchSystem.SAVES_DIR}/MotorFrog');
+		funkin.nx.SwitchSystem.migrateLegacySave();
+		#end
 		ClientPrefs.tryBindingSave('funkin');
 		
 		final game = new funkin.backend.FunkinGame(startMeta.width, startMeta.height, Init, startMeta.fps, startMeta.fps, true, startMeta.startFullScreen);
@@ -70,6 +90,9 @@ class Main extends Sprite
 		}, false, 100);
 		
 		DebugDisplay.init();
+		#if switch
+		funkin.nx.SwitchPerfOverlay.init();
+		#end
 		
 		FlxG.signals.gameResized.add(onResize);
 		
@@ -80,6 +103,9 @@ class Main extends Sprite
 		#if sys
 		FlxG.stage.window.onClose.add(function() {
 			@:privateAccess MusicBeatState.addPlayTimeDelta();
+			#if switch
+			funkin.nx.SwitchPerfOverlay.close();
+			#end
 			ClientPrefs.flush();
 			Sys.println('saved data');
 			funkin.Mods.writeModList();
@@ -89,6 +115,10 @@ class Main extends Sprite
 			hxvlc.util.Handle.dispose(); // this is jsut from base game ok
 			#end
 			
+			#if switch
+			funkin.nx.SwitchSystem.setCpuBoost(false);
+			funkin.backend.Logger.closeRunLog();
+			#end
 			Sys.println('GOOD BYE CRUEL WORLD');
 			
 			Sys.exit(0);

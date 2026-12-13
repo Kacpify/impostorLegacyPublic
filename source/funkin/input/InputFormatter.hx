@@ -1,9 +1,35 @@
 package funkin.input;
 
+import flixel.input.gamepad.FlxGamepadInputID;
 import flixel.input.keyboard.FlxKey;
 
 class InputFormatter
 {
+	public static function getSwitchButtonName(id:FlxGamepadInputID):String
+	{
+		return switch (id)
+		{
+			case A: 'A';
+			case B: 'B';
+			case X: 'X';
+			case Y: 'Y';
+			case DPAD_LEFT: 'D-LEFT';
+			case DPAD_DOWN: 'D-DOWN';
+			case DPAD_UP: 'D-UP';
+			case DPAD_RIGHT: 'D-RIGHT';
+			case LEFT_SHOULDER: 'L';
+			case RIGHT_SHOULDER: 'R';
+			case LEFT_TRIGGER | LEFT_TRIGGER_BUTTON: 'ZL';
+			case RIGHT_TRIGGER | RIGHT_TRIGGER_BUTTON: 'ZR';
+			case START: 'PLUS (+)';
+			case BACK | GUIDE: 'MINUS (-)';
+			case LEFT_STICK_CLICK: 'L3';
+			case RIGHT_STICK_CLICK: 'R3';
+			case NONE: '---';
+			default: Std.string(id);
+		};
+	}
+
 	public static function getKeyName(key:FlxKey):String
 	{
 		switch (key)

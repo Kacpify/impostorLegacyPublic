@@ -30,8 +30,13 @@ class CoolUtil
 	@:access(flixel.util.FlxSave.validate)
 	public static inline function getSavePath():String
 	{
+		#if switch
+		// Main binds the save before Lime has filled application.meta on Switch.
+		return 'MotorFrog/ImpostorLegacy';
+		#else
 		@:nullSafety(Off)
 		return '${FlxG.stage.application.meta.get('company')}/${flixel.util.FlxSave.validate(FlxG.stage.application.meta.get('file'))}';
+		#end
 	}
 	
 	/**

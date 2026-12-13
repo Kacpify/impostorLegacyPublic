@@ -51,13 +51,17 @@ class MainMenuState extends MusicBeatState
 	var menuShinies:Array<FlxSprite> = [];
 	
 	static final BIG_LABEL_KEYS = ['storymode', 'freeplay', 'cosmi'];
-	static final SMALL_LABEL_KEYS = ['options', 'awards'];
-	static final ICON_PREFIXES = ['Red and Green instance 1', 'Cone instance 1', 'Polus instance 1', 'Gear instance 1', 'Trophy instance 1'];
+	static final SMALL_LABEL_KEYS = ['options', 'awards', #if switch 'versus' #end];
+	static final ICON_PREFIXES = ['Red and Green instance 1', 'Cone instance 1', 'Polus instance 1', 'Gear instance 1', 'Trophy instance 1', #if switch 'Red and Green instance 1' #end];
 	static final MENU_LABEL_MIN_SIZE:Int = 12;
 	
 	override function create()
 	{
 		Mods.currentModDirectory = null;
+		#if switch
+		FreeplayState.localVersusMode = false;
+		PlayState.localVersusMode = false;
+		#end
 		
 		DiscordClient.changePresence("In the Menus");
 		Lang.reloadLangFile();
@@ -228,7 +232,9 @@ class MainMenuState extends MusicBeatState
 			btn.animation.pause();
 			btn.scale.set(r, r);
 			btn.updateHitbox();
-			btn.x = Math.round(i == 0 ? backpanel.x + 28 : backpanel.x + backpanel.width - btn.width - 28);
+			btn.x = SMALL_LABEL_KEYS.length == 2
+				? Math.round(i == 0 ? backpanel.x + 28 : backpanel.x + backpanel.width - btn.width - 28)
+				: Math.round(backpanel.x + backpanel.width * ((i + 1) / (SMALL_LABEL_KEYS.length + 1)) - btn.width * 0.5);
 			add(btn);
 			menuButtons.push(btn);
 			panelIntroItems.push(btn);
@@ -405,6 +411,11 @@ class MainMenuState extends MusicBeatState
 				FlxG.switchState(new OptionsState());
 			case 4:
 				FlxG.switchState(new AwardsState());
+			#if switch
+			case 5:
+				FreeplayState.localVersusMode = true;
+				FlxG.switchState(new FreeplayState());
+			#end
 		}
 	}
 	
@@ -421,8 +432,24 @@ class MainMenuState extends MusicBeatState
 		
 		if (FlxG.keys.justPressed.SEVEN) FlxG.switchState(new MasterEditorMenu());
 		
-		if (FlxG.keys.firstJustPressed() != FlxKey.NONE) mouseMode = false;
+		if (FlxG.keys.firstJustPressed() != FlxKey.NONE #if switch || funkin.nx.NXControllerManager.anyJustPressed() #end) mouseMode = false;
 		if (FlxG.mouse.justMoved) mouseMode = true;
+		
+		#if switch
+		if (!lockMovement && !introActive && funkin.nx.NXControllerManager.touchJustPressed)
+		{
+			for (i in 0...menuButtons.length)
+			{
+				if (funkin.nx.NXControllerManager.touchOverlaps(menuButtons[i]))
+				{
+					curMenuItem = i;
+					updateMenuSelection();
+					select();
+					break;
+				}
+			}
+		}
+		#end
 		
 		if (!lockMovement && !introActive && mouseMode)
 		{
@@ -453,10 +480,10 @@ class MainMenuState extends MusicBeatState
 			if (controls.UI_UP_P)
 			{
 				final prev = curMenuItem;
-				if (curMenuItem >= 3)
+				if (curMenuItem >= BIG_LABEL_KEYS.length)
 				{
 					lastSmallBtn = curMenuItem;
-					curMenuItem = 2;
+					curMenuItem = BIG_LABEL_KEYS.length - 1;
 				}
 				else if (curMenuItem > 0) curMenuItem--;
 				
@@ -466,11 +493,23 @@ class MainMenuState extends MusicBeatState
 			{
 				final prev = curMenuItem;
 				
-				if (curMenuItem == 2) curMenuItem = lastSmallBtn;
-				else if (curMenuItem < 2) curMenuItem++;
+				if (curMenuItem == BIG_LABEL_KEYS.length - 1) curMenuItem = lastSmallBtn;
+				else if (curMenuItem < BIG_LABEL_KEYS.length - 1) curMenuItem++;
 				
 				moved = curMenuItem != prev;
 			}
+			#if switch
+			else if (controls.UI_LEFT_P && curMenuItem >= BIG_LABEL_KEYS.length)
+			{
+				curMenuItem = curMenuItem == BIG_LABEL_KEYS.length ? BIG_LABEL_KEYS.length + SMALL_LABEL_KEYS.length - 1 : curMenuItem - 1;
+				moved = true;
+			}
+			else if (controls.UI_RIGHT_P && curMenuItem >= BIG_LABEL_KEYS.length)
+			{
+				curMenuItem = curMenuItem == BIG_LABEL_KEYS.length + SMALL_LABEL_KEYS.length - 1 ? BIG_LABEL_KEYS.length : curMenuItem + 1;
+				moved = true;
+			}
+			#else
 			else if (controls.UI_LEFT_P && curMenuItem == 4)
 			{
 				curMenuItem = 3;
@@ -481,6 +520,7 @@ class MainMenuState extends MusicBeatState
 				curMenuItem = 4;
 				moved = true;
 			}
+			#end
 			if (moved)
 			{
 				FlxG.sound.play(Paths.sound('scrollMenu'), 0.5);

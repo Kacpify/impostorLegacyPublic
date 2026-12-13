@@ -22,6 +22,72 @@ class FunkinAssets
 	 * Handles the caching of assets collected through `Paths` 
 	 */
 	public static final cache:FunkinCache = new FunkinCache();
+
+	public static function configureSwitchAssetLoading():Void
+	{
+		#if switch
+		animate.FlxAnimateAssets.exists = switchAnimateExists;
+		animate.FlxAnimateAssets.getText = switchAnimateGetText;
+		animate.FlxAnimateAssets.getBytes = switchAnimateGetBytes;
+		animate.FlxAnimateAssets.getBitmapData = switchAnimateGetBitmapData;
+		animate.FlxAnimateAssets.list = switchAnimateList;
+		Logger.log('FlxAnimate loader configured for Switch RomFS assets', NOTICE);
+		#end
+	}
+
+	#if switch
+	static function switchAnimateExists(path:String, _type:animate.FlxAnimateAssets.AssetType):Bool
+	{
+		path = resolvePath(path);
+		return FileSystem.exists(path) || Assets.exists(path);
+	}
+
+	static function switchAnimateGetText(path:String):String
+	{
+		path = resolvePath(path);
+		if (FileSystem.exists(path)) return File.getContent(path);
+		if (Assets.exists(path)) return Assets.getText(path);
+		throw 'Could not load FlxAnimate text at [$path]';
+	}
+
+	static function switchAnimateGetBytes(path:String):Bytes
+	{
+		path = resolvePath(path);
+		if (FileSystem.exists(path)) return File.getBytes(path);
+		if (Assets.exists(path)) return Assets.getBytes(path);
+		throw 'Could not load FlxAnimate bytes at [$path]';
+	}
+
+	static function switchAnimateGetBitmapData(path:String):BitmapData
+	{
+		path = resolvePath(path);
+		if (FileSystem.exists(path)) return BitmapData.fromFile(path);
+		if (Assets.exists(path)) return Assets.getBitmapData(path);
+		throw 'Could not load FlxAnimate image at [$path]';
+	}
+
+	static function switchAnimateList(path:String, ?_type:animate.FlxAnimateAssets.AssetType, ?_library:String,
+			includeSubDirectories:Bool = false):Array<String>
+	{
+		path = resolvePath(path);
+		final result:Array<String> = [];
+		if (!FileSystem.exists(path) || !FileSystem.isDirectory(path)) return result;
+		for (entry in FileSystem.readDirectory(path))
+		{
+			final entryPath = '$path/$entry';
+			if (includeSubDirectories && isDirectory(entryPath))
+			{
+				for (child in switchAnimateList(entryPath, null, null, true))
+					result.push('$entry/$child');
+			}
+			else if (!FileSystem.isDirectory(entryPath))
+			{
+				result.push(entry);
+			}
+		}
+		return result;
+	}
+	#end
 	
 	/**
 	 * Safer alternative to directly using `haxe.Json.parse`
@@ -59,11 +125,24 @@ class FunkinAssets
 		}
 	}
 	
+	static function resolvePath(path:String):String
+	{
+		#if switch
+		if (path != null && !FileSystem.exists(path))
+		{
+			final romPath = funkin.nx.SwitchSystem.toRomfsPath(path);
+			if (FileSystem.exists(romPath)) return romPath;
+		}
+		#end
+		return path;
+	}
+
 	/**
 	 * Retrieves the Bytes of a given file from its path
 	 */
 	public static function getBytes(path:String):Bytes
 	{
+		path = resolvePath(path);
 		#if (MODS_ALLOWED || ASSET_REDIRECT)
 		if (FileSystem.exists(path)) return File.getBytes(path);
 		#end
@@ -79,6 +158,7 @@ class FunkinAssets
 	 */
 	public static function getContent(path:String):String
 	{
+		path = resolvePath(path);
 		#if (MODS_ALLOWED || ASSET_REDIRECT)
 		if (FileSystem.exists(path)) return File.getContent(path);
 		else
@@ -97,6 +177,7 @@ class FunkinAssets
 	 */
 	public static function getBitmapData(path:String, useCache:Bool = true):Null<BitmapData>
 	{
+		path = resolvePath(path);
 		var bitmap:Null<BitmapData> = null;
 		#if (MODS_ALLOWED || ASSET_REDIRECT) if (FileSystem.exists(path)) bitmap = BitmapData.fromFile(path);
 		else #end if (Assets.exists(path, IMAGE)) bitmap = Assets.getBitmapData(path, useCache);
@@ -109,6 +190,7 @@ class FunkinAssets
 	 */
 	public static function exists(path:String, ?type:AssetType):Bool
 	{
+		path = resolvePath(path);
 		#if (MODS_ALLOWED || ASSET_REDIRECT)
 		if (FileSystem.exists(path)) return true;
 		else
@@ -124,8 +206,9 @@ class FunkinAssets
 	 */
 	public static function readDirectory(directory:String):Array<String>
 	{
+		directory = resolvePath(directory);
 		#if (MODS_ALLOWED || ASSET_REDIRECT)
-		return FileSystem.exists(directory) ? FileSystem.readDirectory(directory) : []; // doing a check because i want this to maintain parity with ther assets variation
+		return FileSystem.exists(directory) && FileSystem.isDirectory(directory) ? FileSystem.readDirectory(directory) : [];
 		#else
 		if (directory.trim().length == 0) return [];
 		var dir = Assets.list().filter(string -> string.contains(directory));
@@ -135,8 +218,9 @@ class FunkinAssets
 	
 	public static function isDirectory(directory:String):Bool
 	{
+		directory = resolvePath(directory);
 		#if (MODS_ALLOWED || ASSET_REDIRECT)
-		return FileSystem.isDirectory(directory);
+		return FileSystem.exists(directory) && FileSystem.isDirectory(directory);
 		#else
 		// this method is a bit chopped...
 		if (directory.trim().length == 0) return false;
@@ -183,7 +267,7 @@ class FunkinAssets
 			return graphic;
 		}
 		
-		Logger.log('graphic ($key) was not found. Returning flixel-logo instead');
+		Logger.log('graphic ($key) was not found. Returning flixel-logo instead', WARN);
 		
 		return FlxG.bitmap.add('flixel/images/logo/default.png');
 	}
@@ -204,7 +288,7 @@ class FunkinAssets
 			return sound;
 		}
 		
-		Logger.log('sound ($key) was not found. Returning beep instead');
+		Logger.log('sound ($key) was not found. Returning beep instead', WARN);
 		
 		return FlxAssets.getSoundAddExtension('flixel/sounds/beep');
 	}
@@ -225,13 +309,18 @@ class FunkinAssets
 		}
 		
 		var sound:Null<Sound> = null;
+		final resolvedKey = resolvePath(key);
 		
-		#if (MODS_ALLOWED || ASSET_REDIRECT) if (FileSystem.exists(key)) sound = Sound.fromFile(key);
+		#if (MODS_ALLOWED || ASSET_REDIRECT) if (FileSystem.exists(resolvedKey)) sound = Sound.fromFile(resolvedKey);
 		else #end if (Assets.exists(key, SOUND)) sound = Assets.getSound(key, true);
 		
 		if (sound != null)
 		{
 			cache.cacheSound(key, sound);
+		}
+		else
+		{
+			Logger.log('Failed to load sound [$resolvedKey]', WARN);
 		}
 		
 		return sound;
@@ -247,14 +336,23 @@ class FunkinAssets
 		if (key.extension() != 'ogg') return null;
 		
 		#if !lime_vorbis
-		// trace('gulp');
+		Logger.log('Vorbis streaming is unavailable for [$key]', WARN);
 		return null;
 		#else
-		final vorbisFile = lime.media.vorbis.VorbisFile.fromFile(key);
+		final vorbisFile = lime.media.vorbis.VorbisFile.fromFile(resolvePath(key));
 		
-		if (vorbisFile == null) return null;
+		if (vorbisFile == null)
+		{
+			Logger.log('Failed to open Vorbis stream [$key]', WARN);
+			return null;
+		}
 		
 		final buffer = lime.media.AudioBuffer.fromVorbisFile(vorbisFile);
+		if (buffer == null)
+		{
+			Logger.log('Failed to decode Vorbis stream [$key]', WARN);
+			return null;
+		}
 		
 		return Sound.fromAudioBuffer(buffer);
 		#end

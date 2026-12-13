@@ -80,17 +80,17 @@ class ScriptGroup implements IFlxDestroyable
 	}
 	
 	@:inheritDoc(funkin.scripts.FunkinScript.call)
-	public function call(event:String, ?args:Array<Dynamic>, ignoreStops:Bool = false, ?exclusions:Array<String>):Dynamic
+			public function call(event:String, ?args:Array<Dynamic>, ignoreStops:Bool = false, ?exclusions:Array<String>):Dynamic
 	{
-		exclusions ??= [];
-		
+		// No default empty array: call() runs many times per frame and per note hit,
+		// so a fresh array here was pure garbage.
 		var returnVal:Dynamic = ScriptConstants.CONTINUE_FUNC;
 		
 		for (i in members)
 		{
-			if (i == null || !i.exists(event) || exclusions.contains(i.name)) continue;
+			if (i == null || !i.exists(event) || (exclusions != null && exclusions.contains(i.name))) continue;
 			
-			var ret:Dynamic = i.call(event, args)?.returnValue;
+			var ret:Dynamic = i.callValue(event, args);
 			
 			if (ret != null)
 			{

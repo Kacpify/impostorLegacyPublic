@@ -153,129 +153,152 @@ class Controls extends FlxActionSet
 	public var gamepadsAdded:Array<Int> = [];
 	public var keyboardScheme = KeyboardScheme.None;
 	
+	inline function nxCheck(action:Action):Bool
+	{
+		#if switch
+		return funkin.nx.NXControllerManager.checkAction(action);
+		#else
+		return false;
+		#end
+	}
+
 	public var UI_UP(get, never):Bool;
 	
-	inline function get_UI_UP() return _ui_up.check();
+	inline function get_UI_UP() return _ui_up.check() || nxCheck(Action.UI_UP);
 	
 	public var UI_LEFT(get, never):Bool;
 	
-	inline function get_UI_LEFT() return _ui_left.check();
+	inline function get_UI_LEFT() return _ui_left.check() || nxCheck(Action.UI_LEFT);
 	
 	public var UI_RIGHT(get, never):Bool;
 	
-	inline function get_UI_RIGHT() return _ui_right.check();
+	inline function get_UI_RIGHT() return _ui_right.check() || nxCheck(Action.UI_RIGHT);
 	
 	public var UI_DOWN(get, never):Bool;
 	
-	inline function get_UI_DOWN() return _ui_down.check();
+	inline function get_UI_DOWN() return _ui_down.check() || nxCheck(Action.UI_DOWN);
 	
 	public var UI_UP_P(get, never):Bool;
 	
-	inline function get_UI_UP_P() return _ui_upP.check();
+	inline function get_UI_UP_P() return _ui_upP.check() || nxCheck(Action.UI_UP_P);
 	
 	public var UI_LEFT_P(get, never):Bool;
 	
-	inline function get_UI_LEFT_P() return _ui_leftP.check();
+	inline function get_UI_LEFT_P() return _ui_leftP.check() || nxCheck(Action.UI_LEFT_P);
 	
 	public var UI_RIGHT_P(get, never):Bool;
 	
-	inline function get_UI_RIGHT_P() return _ui_rightP.check();
+	inline function get_UI_RIGHT_P() return _ui_rightP.check() || nxCheck(Action.UI_RIGHT_P);
 	
 	public var UI_DOWN_P(get, never):Bool;
 	
-	inline function get_UI_DOWN_P() return _ui_downP.check();
+	inline function get_UI_DOWN_P() return _ui_downP.check() || nxCheck(Action.UI_DOWN_P);
 	
 	public var UI_UP_R(get, never):Bool;
 	
-	inline function get_UI_UP_R() return _ui_upR.check();
+	inline function get_UI_UP_R() return _ui_upR.check() || nxCheck(Action.UI_UP_R);
 	
 	public var UI_LEFT_R(get, never):Bool;
 	
-	inline function get_UI_LEFT_R() return _ui_leftR.check();
+	inline function get_UI_LEFT_R() return _ui_leftR.check() || nxCheck(Action.UI_LEFT_R);
 	
 	public var UI_RIGHT_R(get, never):Bool;
 	
-	inline function get_UI_RIGHT_R() return _ui_rightR.check();
+	inline function get_UI_RIGHT_R() return _ui_rightR.check() || nxCheck(Action.UI_RIGHT_R);
 	
 	public var UI_DOWN_R(get, never):Bool;
 	
-	inline function get_UI_DOWN_R() return _ui_downR.check();
+	inline function get_UI_DOWN_R() return _ui_downR.check() || nxCheck(Action.UI_DOWN_R);
 	
 	public var NOTE_UP(get, never):Bool;
 	
-	inline function get_NOTE_UP() return _note_up.check();
+	inline function get_NOTE_UP() return _note_up.check() || nxCheck(Action.NOTE_UP);
 	
 	public var NOTE_LEFT(get, never):Bool;
 	
-	inline function get_NOTE_LEFT() return _note_left.check();
+	inline function get_NOTE_LEFT() return _note_left.check() || nxCheck(Action.NOTE_LEFT);
 	
 	public var NOTE_RIGHT(get, never):Bool;
 	
-	inline function get_NOTE_RIGHT() return _note_right.check();
+	inline function get_NOTE_RIGHT() return _note_right.check() || nxCheck(Action.NOTE_RIGHT);
 	
 	public var NOTE_DOWN(get, never):Bool;
 	
-	inline function get_NOTE_DOWN() return _note_down.check();
+	inline function get_NOTE_DOWN() return _note_down.check() || nxCheck(Action.NOTE_DOWN);
 	
 	public var NOTE_UP_P(get, never):Bool;
 	
-	inline function get_NOTE_UP_P() return _note_upP.check();
+	inline function get_NOTE_UP_P() return _note_upP.check() || nxCheck(Action.NOTE_UP_P);
 	
 	public var NOTE_LEFT_P(get, never):Bool;
 	
-	inline function get_NOTE_LEFT_P() return _note_leftP.check();
+	inline function get_NOTE_LEFT_P() return _note_leftP.check() || nxCheck(Action.NOTE_LEFT_P);
 	
 	public var NOTE_RIGHT_P(get, never):Bool;
 	
-	inline function get_NOTE_RIGHT_P() return _note_rightP.check();
+	inline function get_NOTE_RIGHT_P() return _note_rightP.check() || nxCheck(Action.NOTE_RIGHT_P);
 	
 	public var NOTE_DOWN_P(get, never):Bool;
 	
-	inline function get_NOTE_DOWN_P() return _note_downP.check();
+	inline function get_NOTE_DOWN_P() return _note_downP.check() || nxCheck(Action.NOTE_DOWN_P);
 	
 	public var NOTE_UP_R(get, never):Bool;
 	
-	inline function get_NOTE_UP_R() return _note_upR.check();
+	inline function get_NOTE_UP_R() return _note_upR.check() || nxCheck(Action.NOTE_UP_R);
 	
 	public var NOTE_LEFT_R(get, never):Bool;
 	
-	inline function get_NOTE_LEFT_R() return _note_leftR.check();
+	inline function get_NOTE_LEFT_R() return _note_leftR.check() || nxCheck(Action.NOTE_LEFT_R);
 	
 	public var NOTE_RIGHT_R(get, never):Bool;
 	
-	inline function get_NOTE_RIGHT_R() return _note_rightR.check();
+	inline function get_NOTE_RIGHT_R() return _note_rightR.check() || nxCheck(Action.NOTE_RIGHT_R);
 	
 	public var NOTE_DOWN_R(get, never):Bool;
 	
-	inline function get_NOTE_DOWN_R() return _note_downR.check();
+	inline function get_NOTE_DOWN_R() return _note_downR.check() || nxCheck(Action.NOTE_DOWN_R);
 	
 	public var ACCEPT(get, never):Bool;
 	
-	inline function get_ACCEPT() return _accept.check();
+	inline function get_ACCEPT()
+	{
+		#if switch
+		return nxCheck(Action.ACCEPT);
+		#else
+		return _accept.check();
+		#end
+	}
 	
 	public var BACK(get, never):Bool;
 	
-	inline function get_BACK() return _back.check();
+	inline function get_BACK()
+	{
+		#if switch
+		return nxCheck(Action.BACK);
+		#else
+		return _back.check();
+		#end
+	}
 	
 	public var PAUSE(get, never):Bool;
 	
-	inline function get_PAUSE() return _pause.check();
+	inline function get_PAUSE() return _pause.check() || nxCheck(Action.PAUSE);
 	
 	public var RESET(get, never):Bool;
 	
-	inline function get_RESET() return _reset.check();
+	inline function get_RESET() return _reset.check() || nxCheck(Action.RESET);
 	
 	public var NOTE_TAUNT(get, never):Bool;
 	
-	inline function get_NOTE_TAUNT() return _note_taunt.check();
+	inline function get_NOTE_TAUNT() return _note_taunt.check() || nxCheck(Action.NOTE_TAUNT);
 	
 	public var NOTE_TAUNT_P(get, never):Bool;
 	
-	inline function get_NOTE_TAUNT_P() return _note_tauntP.check();
+	inline function get_NOTE_TAUNT_P() return _note_tauntP.check() || nxCheck(Action.NOTE_TAUNT_P);
 	
 	public var NOTE_TAUNT_R(get, never):Bool;
 	
-	inline function get_NOTE_TAUNT_R() return _note_tauntR.check();
+	inline function get_NOTE_TAUNT_R() return _note_tauntR.check() || nxCheck(Action.NOTE_TAUNT_R);
 	
 	public function new(name, scheme = None)
 	{

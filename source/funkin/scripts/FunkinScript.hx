@@ -18,6 +18,39 @@ using crowplexus.iris.utils.Ansi;
 @:access(funkin.states.PlayState)
 class FunkinScript extends IrisEx implements IFlxDestroyable
 {
+	private static final emptyCallArgs:Array<Dynamic> = [];
+
+	/**
+	 * Calls a script function without allocating an IrisCall wrapper.
+	 * Error reporting follows Iris.call.
+	 */
+	public function callValue(fun:String, ?args:Array<Dynamic>):Dynamic
+	{
+		if (interp == null) return null;
+		final method:Dynamic = interp.variables.get(fun);
+		var isFunction = false;
+		try
+		{
+			isFunction = method != null && Reflect.isFunction(method);
+			if (!isFunction) throw 'Tried to call a non-function, for "$fun"';
+			return Reflect.callMethod(null, method, args == null ? emptyCallArgs : args);
+		}
+		#if hscriptPos
+		catch (e:crowplexus.hscript.Expr.Error)
+		{
+			Iris.error(crowplexus.hscript.Printer.errorToString(e, false), interp.posInfos());
+		}
+		#end
+		catch (e:haxe.Exception)
+		{
+			final pos = isFunction ? interp.posInfos() : Iris.getDefaultPos(name);
+			Iris.error(Std.string(e)
+				#if IRIS_DEBUG + "\n" + haxe.CallStack.toString(haxe.CallStack.exceptionStack(true)) #end,
+				pos);
+		}
+		return null;
+	}
+
 	/**
 	 * List of all accepted hscript extensions
 	 */

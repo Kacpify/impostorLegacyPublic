@@ -179,7 +179,7 @@ class WeekData
 						#if MODS_ALLOWED
 						if (j >= originalLength)
 						{
-							weekFile.folder = directories[j].substring(Paths.mods().length, directories[j].length - 1);
+							weekFile.folder = Paths.getModFolder(directories[j]);
 						}
 						#end
 						
@@ -242,7 +242,7 @@ class WeekData
 			if (i >= originalLength)
 			{
 				#if MODS_ALLOWED
-				weekFile.folder = directory.substring(Paths.mods().length, directory.length - 1);
+				weekFile.folder = Paths.getModFolder(directory);
 				#end
 			}
 			if ((PlayState.isStoryMode && !weekFile.hideStoryMode) || (!PlayState.isStoryMode && !weekFile.hideFreeplay))

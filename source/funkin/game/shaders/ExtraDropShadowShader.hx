@@ -147,6 +147,7 @@ class ExtraDropShadowShader extends flixel.system.FlxAssets.FlxShader
 		*/
 		
 		uniform bool aa;
+		uniform bool switchLite;
 		uniform float aaStages;
 		uniform vec2 scale;
 		
@@ -184,7 +185,7 @@ class ExtraDropShadowShader extends flixel.system.FlxAssets.FlxShader
 		float antialias(vec2 coord, float thresh, float roughness) { // form the fnf shader
 			if (aaStages == 0. || !aa) return cutoff(texture2D(bitmap, coord), thresh, roughness);
 			
-			const int MAX_AA = 8;
+			const int MAX_AA = 4;
 
 			float AA_TOTAL_PASSES = (aaStages * aaStages + 1.);
 			const float AA_JITTER = .5;
@@ -219,7 +220,7 @@ class ExtraDropShadowShader extends flixel.system.FlxAssets.FlxShader
 			if (!aa) coord = (floor(coord * openfl_TextureSize) / openfl_TextureSize);
 			
 			float rimIntensity = (1. - texture2D(bitmap, coord).a);
-			if (frameBounds.z > 0 && (coord.x < frameBounds.x || coord.y < frameBounds.y || coord.x >= frameBounds.z || coord.y >= frameBounds.w)) rimIntensity = 1.;
+			if (frameBounds.z > 0.0 && (coord.x < frameBounds.x || coord.y < frameBounds.y || coord.x >= frameBounds.z || coord.y >= frameBounds.w)) rimIntensity = 1.;
 			
 			return (rimIntensity * strength * antialias(openfl_TextureCoordv, data[0].z, data[1].y));
 		}
@@ -243,11 +244,13 @@ class ExtraDropShadowShader extends flixel.system.FlxAssets.FlxShader
 				vec4 tinted = clamp(color * hollowMultipliers + hollowOffsets, 0., 1.);
 				tinted = applyLayer(tinted, color, shadowMultipliers, shadowOffsets, antialias(openfl_TextureCoordv, uThreshold, uRoughness * 4.) * uShadowStrength);
 				
-				tinted = applyLayer(tinted, color, rimlightMultipliers5, rimlightOffsets5, getLayerIntensity(color, rimlightData5));
-				tinted = applyLayer(tinted, color, rimlightMultipliers4, rimlightOffsets4, getLayerIntensity(color, rimlightData4));
-				tinted = applyLayer(tinted, color, rimlightMultipliers3, rimlightOffsets3, getLayerIntensity(color, rimlightData3));
-				tinted = applyLayer(tinted, color, rimlightMultipliers2, rimlightOffsets2, getLayerIntensity(color, rimlightData2));
-				tinted = applyLayer(tinted, color, rimlightMultipliers1, rimlightOffsets1, getLayerIntensity(color, rimlightData1));
+				if (!switchLite) {
+					tinted = applyLayer(tinted, color, rimlightMultipliers5, rimlightOffsets5, getLayerIntensity(color, rimlightData5));
+					tinted = applyLayer(tinted, color, rimlightMultipliers4, rimlightOffsets4, getLayerIntensity(color, rimlightData4));
+					tinted = applyLayer(tinted, color, rimlightMultipliers3, rimlightOffsets3, getLayerIntensity(color, rimlightData3));
+					tinted = applyLayer(tinted, color, rimlightMultipliers2, rimlightOffsets2, getLayerIntensity(color, rimlightData2));
+					tinted = applyLayer(tinted, color, rimlightMultipliers1, rimlightOffsets1, getLayerIntensity(color, rimlightData1));
+				}
 				tinted = applyLayer(tinted, color, rimlightMultipliers0, rimlightOffsets0, getLayerIntensity(color, rimlightData0));
 				
 				gl_FragColor = vec4(tinted.rgb * tinted.a, tinted.a);
@@ -283,6 +286,7 @@ class ExtraDropShadowShader extends flixel.system.FlxAssets.FlxShader
 		scale.value = [1, 1];
 		aaStages.value = [0];
 		aa.value = [true];
+		switchLite.value = [#if switch true #else false #end];
 		
 		layers = [
 			for (id in 0 ... 6) {
@@ -333,7 +337,7 @@ class ExtraDropShadowShader extends flixel.system.FlxAssets.FlxShader
 	inline function set_antialiasing(v:Bool):Bool return aa.value[0] = v;
 	
 	inline function get_antialiasStages():Float return aaStages.value[0];
-	inline function set_antialiasStages(v:Float):Float return aaStages.value[0] = v;
+	inline function set_antialiasStages(v:Float):Float return aaStages.value[0] = FlxMath.bound(v, 0, #if switch 2 #else 4 #end);
 	
 	inline function get_roughness():Float return uRoughness.value[0];
 	inline function set_roughness(v:Float):Float return uRoughness.value[0] = v;

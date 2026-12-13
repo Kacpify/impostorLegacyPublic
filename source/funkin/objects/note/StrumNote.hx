@@ -80,9 +80,16 @@ class StrumNote extends RGBSprite implements funkin.game.modchart.IModNote
 	{
 		if (!useRGBShader || rgbShader == null) return;
 		
-		var arr:Array<FlxColor> = note?.rgbShader?.getColors();
+		final noteColors = note?.rgbShader;
 		
-		arr ??= (!isQuant && skin.colors != null ? NoteUtil.colorToArray(skin.colors[noteData]) : NoteUtil.getCurColors(noteData, note?.quant ?? 4, player).getColors());
+		if (noteColors != null)
+		{
+			// Direct copy: getColors() + setColors() allocated two arrays per press.
+			rgbShader.copyColorsFrom(noteColors);
+			return;
+		}
+		
+		final arr:Array<FlxColor> = (!isQuant && skin.colors != null ? NoteUtil.colorToArray(skin.colors[noteData]) : NoteUtil.getCurColors(noteData, note?.quant ?? 4, player).getColors());
 		
 		rgbShader.setColors(arr);
 	}

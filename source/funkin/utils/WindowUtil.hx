@@ -21,14 +21,21 @@ class WindowUtil
 	
 	public static function setTitle(?arg:String, append:Bool = false)
 	{
+		#if switch
+		return;
+		#else
 		if (arg == null) arg = defaultAppTitle;
 		
 		if (append) FlxG.stage.window.title += arg;
 		else FlxG.stage.window.title = arg;
+		#end
 	}
 	
 	public static function setGameDimensions(width:Int, height:Int, cameras:Array<FlxCamera>)
 	{
+		#if switch
+		return;
+		#else
 		var newWidth:Int = width;
 		var newHeight:Int = height;
 		var scaledHeight:Int = height;
@@ -52,12 +59,15 @@ class WindowUtil
 		var s = new funkin.backend.FunkinRatioScaleMode();
 		s.height = scaledHeight;
 		FlxG.scaleMode = s;
+		#end
 	}
 	
 	public static inline function centerWindowOnPoint(?point:FlxPoint)
 	{
+		#if !switch
 		FlxG.stage.window.x = Std.int(point.x - (FlxG.stage.window.width / 2));
 		FlxG.stage.window.y = Std.int(point.y - (FlxG.stage.window.height / 2));
+		#end
 	}
 	
 	public static inline function getCenterWindowPoint():FlxPoint

@@ -1,5 +1,4 @@
 var video:FunkinVideoSprite;
-var outroCutscene:Bool = false;
 
 function onLoad()
 {
@@ -30,15 +29,6 @@ function onEvent(eventName, value1, value2)
 
 function onUpdate()
 {
-	if (outroCutscene)
-	{
-		if (controls.BACK)
-		{
-			outroCutscene = false;
-			video.destroy();
-			endSong();
-		}
-	}
 	if (FlxG.keys.justPressed.Q && ClientPrefs.inDevMode)
 	{
 		setSongTime(143 * 1000);
@@ -49,12 +39,13 @@ function onUpdate()
 function meltEnd()
 {
 	canPause = false;
-	outroCutscene = true;
 	camOther.bgColor = FlxColor.BLACK;
 	
 	videoCheckStory = false;
 	PlayState.seenCutscene = false;
-	videoCutscene('week1/post-week1', false, true, function() endSong());
+	videoCutscene('week1/post-week1', false, true, function() {
+		endSong();
+	});
 	PlayState.seenCutscene = true;
 	
 	textFade();

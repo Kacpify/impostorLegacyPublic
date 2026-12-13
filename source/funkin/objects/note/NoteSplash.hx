@@ -83,7 +83,11 @@ class NoteSplash extends RGBSprite implements funkin.game.modchart.IModNote
 			kill();
 		}
 		
-		setColors(graphicsInput?.getColors());
+		if (graphicsInput != null)
+		{
+			rgbShader.enabled = skin.inEngineColoring;
+			rgbShader.copyColorsFrom(graphicsInput);
+		}
 		
 		_position();
 	}

@@ -29,6 +29,13 @@ class RGBGraphics
 	{
 		reset(colors[0], colors[1], colors[2], mult, alpha, flash);
 	}
+
+	public inline function copyColorsFrom(other:RGBGraphics):Void
+	{
+		r = other.r;
+		g = other.g;
+		b = other.b;
+	}
 	
 	public function getColors()
 	{
@@ -78,18 +85,33 @@ class RGBGraphics
 	
 	inline function push<T>(drawItem:FlxDrawBaseItem<T>, indicesLength:Int)
 	{
+		// Hoist the colour conversion out of the vertex loop.
+		final flag:Float = enabled ? 1 : 0;
+		final rr = r.redFloat, rg = r.greenFloat, rb = r.blueFloat;
+		final gr = g.redFloat, gg = g.greenFloat, gb = g.blueFloat;
+		final br = b.redFloat, bg = b.greenFloat, bb = b.blueFloat;
+		final m = mult, a = alpha, f = flash;
+		
 		for (_ in 0...indicesLength)
 		{
-			drawItem.rgbEnabled.push(enabled ? 1 : 0);
+			drawItem.rgbEnabled.push(flag);
 			
-			pushColor(drawItem.rgbR, r);
-			pushColor(drawItem.rgbG, g);
-			pushColor(drawItem.rgbB, b);
+			drawItem.rgbR.push(rr);
+			drawItem.rgbR.push(rg);
+			drawItem.rgbR.push(rb);
 			
-			drawItem.rgbMult.push(mult);
+			drawItem.rgbG.push(gr);
+			drawItem.rgbG.push(gg);
+			drawItem.rgbG.push(gb);
 			
-			drawItem.rgbAlpha.push(alpha);
-			drawItem.rgbFlash.push(flash);
+			drawItem.rgbB.push(br);
+			drawItem.rgbB.push(bg);
+			drawItem.rgbB.push(bb);
+			
+			drawItem.rgbMult.push(m);
+			
+			drawItem.rgbAlpha.push(a);
+			drawItem.rgbFlash.push(f);
 		}
 	}
 	
@@ -149,10 +171,10 @@ class RGBShader extends flixel.system.FlxAssets.FlxShader
 		{
 			vec4 color = flixel_texture2D(bitmap, coord);
 			
-			if (!hasTransform || color.a == 0. || _mult == 0. || _enabled == 0) return color;
+			if (!hasTransform || color.a == 0. || _mult == 0. || _enabled == 0.0) return color;
 
 			vec4 newColor = color;
-			newColor.rgb = min(color.r * _r + color.g * _g + color.b * _b, vec3(1.));
+			newColor.rgb = min(color.r * _r + color.g * _g + color.b * _b, 1.0);
 			newColor.a = color.a;
 			
 			color = mix(color, newColor, _mult * _enabled);

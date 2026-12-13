@@ -77,9 +77,9 @@ class CosmicubeData
 		for (dir in directories)
 		{
 			var modFolder:Null<String> = null;
-			if (dir.startsWith(Paths.mods()))
+			if (dir.indexOf('content/') != -1)
 			{
-				modFolder = dir.substring(Paths.mods().length, dir.length - 1);
+				modFolder = Paths.getModFolder(dir);
 			}
 			
 			var dir:String = '${dir}data/cosmicube/';
@@ -92,13 +92,13 @@ class CosmicubeData
 				
 				var fileName:String = file.substr(0, file.indexOf('.json'));
 				
-				var meta:CosmicubeMetadata = haxe.Json.parse(File.getContent('$dir/$file'));
+				var meta:CosmicubeMetadata = haxe.Json.parse(FunkinAssets.getContent('$dir$file'));
 				meta.fileName = fileName;
 				meta.mod = modFolder;
 				
 				cosmicubeList.push(fileName);
 				cosmicubeMetas.set(fileName, meta);
-				cosmicubeItems.set(fileName, getShopItems('$dir/$fileName/', meta));
+				cosmicubeItems.set(fileName, getShopItems('$dir$fileName/', meta));
 			}
 		}
 	}
@@ -115,7 +115,7 @@ class CosmicubeData
 			
 			var fileName:String = file.substr(0, file.indexOf('.json'));
 			
-			var data:ShopItemData = haxe.Json.parse(File.getContent('$dir/$file'));
+			var data:ShopItemData = haxe.Json.parse(FunkinAssets.getContent('$dir$file'));
 			data.currency = meta.currency;
 			data.fileName = fileName;
 			

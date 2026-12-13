@@ -828,14 +828,29 @@ class FNAFState extends MusicBeatState
 			if (inputCooldown < 0) inputCooldown = 0;
 		}
 		
-		if (FlxG.keys.justPressed.ESCAPE)
+		if (FlxG.keys.justPressed.ESCAPE #if switch || controls.BACK #end)
 		{
 			if (!passwordReady) return;
 			closeComputer();
 			return;
 		}
 		
-		if (inputCooldown <= 0 && FlxG.keys.justPressed.BACKSPACE && enteredCode.length > 0)
+		#if switch
+		// Press X or Y on Switch to pop up the native Switch Software Keyboard applet to type secret codes!
+		if (passwordReady && inputCooldown <= 0 && (funkin.nx.NXControllerManager.justPressed(X) || funkin.nx.NXControllerManager.justPressed(Y)))
+		{
+			final typed = funkin.nx.SwitchSystem.showSoftwareKeyboard(enteredCode, 'ENTER TERMINAL CODE', 24);
+			if (typed != null)
+			{
+				enteredCode = typed.trim().toUpperCase();
+				submitCode();
+			}
+			inputCooldown = 0.2;
+			return;
+		}
+		#end
+		
+		if (inputCooldown <= 0 && (FlxG.keys.justPressed.BACKSPACE #if switch || funkin.nx.NXControllerManager.justPressed(L) #end) && enteredCode.length > 0)
 		{
 			FlxG.sound.play(Paths.sound('type'));
 			enteredCode = enteredCode.substr(0, enteredCode.length - 1);
@@ -844,8 +859,15 @@ class FNAFState extends MusicBeatState
 			cursorVisible = true;
 		}
 		
-		if (inputCooldown <= 0 && FlxG.keys.justPressed.ENTER)
+		if (inputCooldown <= 0 && (FlxG.keys.justPressed.ENTER #if switch || controls.ACCEPT #end))
 		{
+			#if switch
+			if (enteredCode.length == 0)
+			{
+				final typed = funkin.nx.SwitchSystem.showSoftwareKeyboard(enteredCode, 'ENTER TERMINAL CODE', 24);
+				if (typed != null) enteredCode = typed.trim().toUpperCase();
+			}
+			#end
 			submitCode();
 			inputCooldown = 0.08;
 			cursorTimer = 0;
@@ -1045,8 +1067,13 @@ class FNAFState extends MusicBeatState
 				var bytes = FunkinAssets.getBytes(vidPath);
 				if (bytes != null)
 				{
+					#if switch
+					var tmp = funkin.nx.SwitchSystem.CACHE_DIR;
+					funkin.nx.SwitchSystem.ensureDir(tmp);
+					#else
 					var tmp = Sys.getEnv("TEMP");
 					if (tmp == null) tmp = ".";
+					#end
 					var dest = tmp + "/fnaf_vid_" + Paths.sanitize(key) + ".mp4";
 					sys.io.File.saveBytes(dest, bytes);
 					loadPath = dest;
@@ -1149,8 +1176,13 @@ class FNAFState extends MusicBeatState
 				var bytes = FunkinAssets.getBytes(vidPath);
 				if (bytes != null)
 				{
+					#if switch
+					var tmp = funkin.nx.SwitchSystem.CACHE_DIR;
+					funkin.nx.SwitchSystem.ensureDir(tmp);
+					#else
 					var tmp = Sys.getEnv("TEMP");
 					if (tmp == null) tmp = ".";
+					#end
 					var dest = tmp + "/fnaf_vid_" + Paths.sanitize(key) + ".mp4";
 					sys.io.File.saveBytes(dest, bytes);
 					loadPath = dest;
@@ -1324,7 +1356,7 @@ class FNAFState extends MusicBeatState
 		
 		if (imageShowing)
 		{
-			if (FlxG.keys.justPressed.ESCAPE)
+			if (FlxG.keys.justPressed.ESCAPE #if switch || controls.BACK #end)
 			{
 				hideImageAndReturn();
 				return;
@@ -1335,7 +1367,7 @@ class FNAFState extends MusicBeatState
 		
 		if (audioPlaying)
 		{
-			if (FlxG.keys.justPressed.ESCAPE)
+			if (FlxG.keys.justPressed.ESCAPE #if switch || controls.BACK #end)
 			{
 				FlxG.sound.play(Paths.sound('type'));
 				stopAudioAndReturn();
@@ -1368,9 +1400,9 @@ class FNAFState extends MusicBeatState
 		}
 		
 		// dialogue advance
-		var keyDown = FlxG.keys.pressed.ENTER || FlxG.keys.pressed.SPACE;
+		var keyDown = FlxG.keys.pressed.ENTER || FlxG.keys.pressed.SPACE #if switch || funkin.nx.NXControllerManager.pressed(A) #end;
 		var keyEdge = keyDown && !advanceKeyHeld;
-		var mouseDown = FlxG.mouse.pressed;
+		var mouseDown = FlxG.mouse.pressed #if switch || funkin.nx.NXControllerManager.touchPressed #end;
 		var mouseEdge = mouseDown && !advanceMouseHeld;
 		
 		if (monitorDialogueActive && (keyEdge || mouseEdge))
@@ -1418,7 +1450,7 @@ class FNAFState extends MusicBeatState
 		if (!cameraUnlocked || camTarget == null || camTarget.alpha <= 0 || monitorDialogueActive) return;
 		
 		// esc to leave
-		if (!exiting && !videoPlaying && !screenZooming && FlxG.keys.justPressed.ESCAPE)
+		if (!exiting && !videoPlaying && !screenZooming && (FlxG.keys.justPressed.ESCAPE #if switch || controls.BACK #end))
 		{
 			exiting = true;
 			var fade = new FlxSprite().makeGraphic(FlxG.width, FlxG.height, FlxColor.BLACK);
@@ -1441,12 +1473,41 @@ class FNAFState extends MusicBeatState
 		}
 		
 		// camera pan
+		#if switch
+		var mx = 0.5 + funkin.nx.NXControllerManager.stickLX * 0.5;
+		var my = 0.5 + funkin.nx.NXControllerManager.stickLY * 0.5;
+		#else
 		var mx = FlxG.mouse.x / FlxG.width;
 		var my = FlxG.mouse.y / FlxG.height;
+		#end
 		var bx = (FlxG.width - camTarget.width) * 0.5;
 		var by = (FlxG.height - camTarget.height) * 0.5;
 		camTarget.x += (bx + (mx - 0.5) * 2 * -camRangeX - camTarget.x) * camDrag;
 		camTarget.y += (by + (my - 0.5) * 2 * -camRangeY - camTarget.y) * camDrag;
+		
+		#if switch
+		if (!videoPlaying && !screenZooming && !monitorDialogueActive && clickCooldown <= 0)
+		{
+			// Controller shortcuts: A = center terminal, L / D-Left = left monitor, R / D-Right = right monitor, or Touch
+			if (controls.ACCEPT || (funkin.nx.NXControllerManager.touchJustPressed && funkin.nx.NXControllerManager.touchOverlaps(glow)))
+			{
+				openComputer();
+				return;
+			}
+			if (funkin.nx.NXControllerManager.justPressed(L) || controls.UI_LEFT_P || (funkin.nx.NXControllerManager.touchJustPressed && funkin.nx.NXControllerManager.touchOverlaps(leftscreen)))
+			{
+				showMonitorMessage(Lang.str('weirdroute5'));
+				clickCooldown = 0.5;
+				return;
+			}
+			if (funkin.nx.NXControllerManager.justPressed(R) || controls.UI_RIGHT_P || (funkin.nx.NXControllerManager.touchJustPressed && funkin.nx.NXControllerManager.touchOverlaps(rightscreen)))
+			{
+				showMonitorMessage(Lang.str('weirdroute6'));
+				clickCooldown = 0.5;
+				return;
+			}
+		}
+		#end
 		
 		// room clicks
 		if (!videoPlaying && !screenZooming && !monitorDialogueActive && clickCooldown <= 0 && FlxG.mouse.justPressed)

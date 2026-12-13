@@ -48,12 +48,12 @@ class Paths
 	/**
 	 * Primary asset directory
 	 */
-	public static inline final CORE_DIRECTORY = #if ASSET_REDIRECT trail + 'assets/legacy' #else 'assets' #end;
+	public static inline final CORE_DIRECTORY = #if switch 'romfs:/assets' #elseif ASSET_REDIRECT trail + 'assets/legacy' #else 'assets' #end;
 	
 	/**
 	 * Mod directory
 	 */
-	public static inline final MODS_DIRECTORY = #if ASSET_REDIRECT trail + 'content' #else 'content' #end;
+	public static inline final MODS_DIRECTORY = #if switch funkin.nx.SwitchSystem.SD_MODS_DIR #elseif ASSET_REDIRECT trail + 'content' #else 'content' #end;
 	
 	/**
 	 * Default font used by the game for most things.
@@ -206,9 +206,14 @@ class Paths
 		
 		trace(songKey);
 		
+		#if switch
+		if (!FunkinAssets.exists(songKey)) return null;
+		return FunkinAssets.getSoundUnsafe(songKey);
+		#else
 		if (ClientPrefs.streamedMusic) return FunkinAssets.getVorbisSound(songKey);
 		
 		return FunkinAssets.getSoundUnsafe(songKey);
+		#end
 	}
 	
 	public static inline function voices(song:String, ?postFix:String, mode:PathsTestMode = NORMAL):Null<Sound>
@@ -222,9 +227,14 @@ class Paths
 		
 		songKey = findFileWithExts('songs/$songKey', ['ogg', 'wav'], null, mode);
 		
+		#if switch
+		if (!FunkinAssets.exists(songKey)) return null;
+		return FunkinAssets.getSoundUnsafe(songKey);
+		#else
 		if (ClientPrefs.streamedMusic) return FunkinAssets.getVorbisSound(songKey);
 		
 		return FunkinAssets.getSoundUnsafe(songKey);
+		#end
 	}
 	
 	public static inline function inst(song:String, ?postFix:String, mode:PathsTestMode = NORMAL):Sound
@@ -238,9 +248,13 @@ class Paths
 		
 		songKey = findFileWithExts('songs/$songKey', ['ogg', 'wav'], null, mode);
 		
+		#if switch
+		return FunkinAssets.getSound(songKey);
+		#else
 		if (ClientPrefs.streamedMusic) return FunkinAssets.getVorbisSound(songKey) ?? FunkinAssets.getSound(songKey);
 		
 		return FunkinAssets.getSound(songKey);
+		#end
 	}
 	
 	/**
@@ -308,7 +322,8 @@ class Paths
 		if (contentIndex == -1) return '';
 		
 		var folder:String = (path.substr(contentIndex + 'content/'.length));
-		folder = folder.substring(0, folder.indexOf('/'));
+		final slashIndex = folder.indexOf('/');
+		if (slashIndex != -1) folder = folder.substring(0, slashIndex);
 		
 		return (folder == exclude ? '' : folder);
 	}
@@ -433,8 +448,11 @@ class Paths
 		#if MODS_ALLOWED
 		if (mode != NONE)
 		{
-			final path:String = mods(directory);
-			if (FileSystem.exists(path)) folders.push(path);
+			for (root in getModRoots())
+			{
+				final path:String = '$root/$directory';
+				if (FileSystem.exists(path) && !folders.contains(path)) folders.push(path);
+			}
 			
 			if (overrideMode != null) mode = overrideMode;
 			
@@ -466,12 +484,29 @@ class Paths
 	}
 	
 	#if MODS_ALLOWED
+	public static function getModRoots():Array<String>
+	{
+		#if switch
+		return [MODS_DIRECTORY, 'romfs:/content'];
+		#else
+		return [MODS_DIRECTORY];
+		#end
+	}
+
 	/**
 	 * Inserts the mod asset path to the given file path
 	 */
-	public static inline function mods(key:String = ''):String
+	public static function mods(key:String = ''):String
 	{
-		return '$MODS_DIRECTORY/' + key;
+		if (key.length == 0) return '$MODS_DIRECTORY/';
+
+		for (root in getModRoots())
+		{
+			final path = '$root/$key';
+			if (FileSystem.exists(path)) return path;
+		}
+
+		return '$MODS_DIRECTORY/$key';
 	}
 	
 	/**

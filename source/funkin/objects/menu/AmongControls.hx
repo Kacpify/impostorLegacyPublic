@@ -35,6 +35,10 @@ class AmongControls extends FlxSpriteGroup
 		showBlackBox = blackBox;
 		inputs = c;
 		
+		#if switch
+		if (_lastInputType == null) _lastInputType = SWITCH_PRO;
+		#end
+		
 		dummyText = new FlxText();
 		
 		refreshBar();
@@ -49,6 +53,17 @@ class AmongControls extends FlxSpriteGroup
 	
 	function checkInputType()
 	{
+		#if switch
+		if (funkin.nx.NXControllerManager.anyJustPressed())
+		{
+			if (_lastInputType != SWITCH_PRO)
+			{
+				_lastInputType = SWITCH_PRO;
+				refreshBar();
+			}
+			return;
+		}
+		#end
 		if (FlxG.gamepads.anyInput())
 		{
 			final curModel = FlxG.gamepads.firstActive?.detectedModel;
@@ -133,6 +148,10 @@ class AmongControls extends FlxSpriteGroup
 				'PS4_' + faceButton;
 				
 			case SWITCH_PRO:
+				#if switch
+				// On Switch native port, A=Confirm (East), B=Back (South), X=Top, Y=Left directly!
+				'X_' + faceButton;
+				#else
 				'X_' + switch (faceButton) // we gotta invert the button
 				{
 					case 'A': 'B';
@@ -141,6 +160,7 @@ class AmongControls extends FlxSpriteGroup
 					case 'Y': 'X';
 					default: faceButton;
 				}
+				#end
 		}
 	}
 	

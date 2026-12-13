@@ -16,11 +16,13 @@ class MiscSubState extends BaseOptionsMenu
 		var option:Option = new Option(Lang.str('opt_devmode', 'Dev Mode'), Lang.str('opt_devmode_desc', "If checked, traces & developer hotkeys will become available."), 'inDevMode', 'bool', true);
 		addOption(option);
 		
+		#if !switch
 		var option:Option = new Option(Lang.str('opt_streamedsongfiles', 'Streamed Song files'),
 			Lang.str('opt_streamedsongfiles_desc',
 				'If checked, playable song files will be streamed via bytes instead of being loaded all at once. This heavily improves loading times, however it is EXTREMELY EXPERIMENTAL and prone to issues.'),
 			'streamedMusic', 'bool', false);
 		addOption(option);
+		#end
 		
 		var pause:Option = new Option(Lang.str('opt_autopause', 'Auto-Pause Game'),
 			Lang.str('opt_autopause_desc',

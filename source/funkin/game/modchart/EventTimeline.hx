@@ -7,6 +7,9 @@ class EventTimeline
 {
 	public var modEvents:Map<String, Array<ModEvent>> = [];
 	public var events:Array<BaseEvent> = [];
+	private var finishedModEvents:Array<ModEvent> = [];
+	private var finishedEvents:Array<BaseEvent> = [];
+	private var updateDepth:Int = 0;
 	
 	public function new() {}
 	
@@ -33,43 +36,38 @@ class EventTimeline
 	
 	public function update(step:Float)
 	{
+		// A callback may update this timeline recursively. Keep that uncommon
+		// case independent while reusing the buffers on normal frames.
+		final modGarbage:Array<ModEvent> = updateDepth == 0 ? finishedModEvents : [];
+		final eventGarbage:Array<BaseEvent> = updateDepth == 0 ? finishedEvents : [];
+		updateDepth++;
 		for (modName in modEvents.keys())
 		{
-			var garbage:Array<ModEvent> = [];
+			modGarbage.resize(0);
 			var schedule = modEvents.get(modName);
 			for (event in schedule)
 			{
-				if (event.finished) garbage.push(event);
-				
+				if (event.finished) modGarbage.push(event);
 				if (event.ignoreExecution || event.finished) continue;
-				
-				if (step >= event.executionStep)
-				{
-					event.run(step);
-				}
+				if (step >= event.executionStep) event.run(step);
 				else break;
-				
-				if (event.finished) garbage.push(event);
+				if (event.finished) modGarbage.push(event);
 			}
-			
-			for (trash in garbage)
+			for (trash in modGarbage)
 				schedule.remove(trash);
 		}
 		
-		var garbage:Array<BaseEvent> = [];
+		eventGarbage.resize(0);
 		for (event in events)
 		{
-			if (event.finished) garbage.push(event);
-			
+			if (event.finished) eventGarbage.push(event);
 			if (event.ignoreExecution || event.finished) continue;
-			
 			if (step >= event.executionStep) event.run(step);
 			else break;
-			
-			if (event.finished) garbage.push(event);
+			if (event.finished) eventGarbage.push(event);
 		}
-		
-		for (trash in garbage)
+		for (trash in eventGarbage)
 			events.remove(trash);
+		updateDepth--;
 	}
 }

@@ -79,6 +79,15 @@ class CrashHandler
 		final callstackMessage = stackMessage.trim().length == 0 ? ' N/A' : '\n$stackMessage';
 		
 		var fullReport = '$curFlxState\n\nException caught: $message\n\nCallstack:$callstackMessage';
+		#if switch
+		Logger.writeRunLog('UNCAUGHT EXCEPTION\n$fullReport');
+		Logger.flushRunLog();
+		final reportPath = Logger.writeDump(fullReport, 'crash_dump', 'uncaught_error');
+		if (reportPath != null) Logger.writeRunLog('Crash report saved to: $reportPath');
+		fullReport += reportPath != null
+			? '\n\nSaved crash report: $reportPath'
+			: '\n\nCould not save crash report. Check the SD card at ${funkin.nx.SwitchSystem.CRASH_DIR}.';
+		#end
 		
 		FlxG.switchState(() -> new FallbackState(fullReport, () -> FlxG.switchState(() -> new MainMenuState())));
 	}

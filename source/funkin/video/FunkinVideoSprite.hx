@@ -2,6 +2,270 @@ package funkin.video;
 
 // sigh rework coming again soon
 #if VIDEOS_ALLOWED
+#if switch
+import switchvideo.SwitchVideo;
+import funkin.objects.FunkinCaption;
+import funkin.nx.SwitchSystem;
+
+private typedef VideoCallbackEntry =
+{
+	var fn:Void->Void;
+	var once:Bool;
+	var priority:Int;
+}
+
+/**
+ * Nintendo Switch implementation of FunkinVideoSprite backed by HxSwitchVideo (libmpv).
+ * Preserves the exact public API expected by PlayState, HenryState, FNAFState, Splash, and HScripts.
+ */
+class FunkinVideoSprite extends SwitchVideo
+{
+	public static final instances:Array<FunkinVideoSprite> = [];
+
+	public static final looping:String = ':input-repeat=65535';
+	public static final muted:String = ':no-audio';
+
+	public static function init():Void
+	{
+		// HxSwitchVideo initializes libmpv per-video lazily; nothing needed globally.
+	}
+
+	public var tiedToGame:Bool = true;
+	public var captions:FunkinCaptionGroup;
+
+	var _endCallbacks:Array<VideoCallbackEntry> = [];
+	var _startCallbacks:Array<VideoCallbackEntry> = [];
+	var _formatCallbacks:Array<VideoCallbackEntry> = [];
+	var _mutedRequested:Bool = false;
+	var _startFired:Bool = false;
+	var _endFired:Bool = false;
+	var _destroyed:Bool = false;
+	var _time:Float = 0;
+
+	public var length(get, never):Float;
+	public var playing(get, never):Bool;
+	public var percent(get, never):Float;
+
+	public function new(x:Float = 0, y:Float = 0, oneTimeUse:Bool = true)
+	{
+		super();
+		setPosition(x, y);
+
+		instances.push(this);
+		captions = new FunkinCaptionGroup();
+
+		this.onEndReached = dispatchEnd;
+		this.onFormatSetup = dispatchFormat;
+
+		if (oneTimeUse) onEnd(this.destroy, true, -10);
+	}
+
+	public function delayAndStart(delay:Float = 0):Void
+	{
+		if (delay <= 0)
+		{
+			FlxTimer.wait(0.001, () -> {
+				if (exists && alive) play();
+			});
+		}
+		else
+		{
+			FlxTimer.wait(delay, () -> {
+				if (exists && alive) play();
+			});
+		}
+	}
+
+	public function onEnd(func:Void->Void, once:Bool = false, priority:Int = 0):Void
+	{
+		addCallback(_endCallbacks, func, once, priority);
+	}
+
+	public function onStart(func:Void->Void, once:Bool = false, priority:Int = 0):Void
+	{
+		addCallback(_startCallbacks, func, once, priority);
+	}
+
+	public function onFormat(func:Void->Void, once:Bool = false, priority:Int = 0):Void
+	{
+		addCallback(_formatCallbacks, func, once, priority);
+	}
+
+	static function addCallback(list:Array<VideoCallbackEntry>, func:Void->Void, once:Bool, priority:Int):Void
+	{
+		if (func == null) return;
+		list.push({fn: func, once: once, priority: priority});
+		list.sort((a, b) -> b.priority - a.priority);
+	}
+
+	static function runCallbacks(list:Array<VideoCallbackEntry>):Void
+	{
+		final snapshot = list.copy();
+		for (entry in snapshot)
+		{
+			if (entry.once) list.remove(entry);
+			try
+			{
+				entry.fn();
+			}
+			catch (e:Dynamic)
+			{
+				trace('FunkinVideoSprite callback error: $e');
+			}
+		}
+	}
+
+	function dispatchEnd():Void
+	{
+		if (_endFired) return;
+		_endFired = true;
+		runCallbacks(_endCallbacks);
+	}
+
+	public function skip():Void
+	{
+		if (_endFired) return;
+		kill();
+		dispatchEnd();
+	}
+
+	function dispatchFormat():Void
+	{
+		if (_mutedRequested) setVolume(0);
+		runCallbacks(_formatCallbacks);
+	}
+
+	public override function load(location:String, ?options:Array<String>):Bool
+	{
+		captions.empty();
+		_mutedRequested = false;
+		_startFired = false;
+		_endFired = false;
+		_time = 0;
+
+		var path:String = location;
+		if (path != null)
+		{
+			if (!sys.FileSystem.exists(path))
+			{
+				final rom = SwitchSystem.toRomfsPath(path);
+				if (sys.FileSystem.exists(rom)) path = rom;
+			}
+
+			final srtPath:String = '${path.withoutExtension()}.srt';
+			if (FunkinAssets.exists(srtPath))
+			{
+				final srt:String = FunkinAssets.getContent(srtPath);
+				captions.preload(FunkinCaption.parseSrt(srt));
+			}
+		}
+
+		var mpvOptions:Array<String> = [];
+		var wantLoop = false;
+		if (options != null)
+		{
+			for (opt in options)
+			{
+				if (opt == looping || opt == 'input-repeat=65545')
+				{
+					wantLoop = true;
+					mpvOptions.push('input-repeat=65545');
+				}
+				else if (opt == muted)
+				{
+					_mutedRequested = true;
+				}
+				else
+				{
+					mpvOptions.push(opt);
+				}
+			}
+		}
+
+		setLooping(wantLoop);
+		final ok = super.load(path, mpvOptions);
+		if (ok && _mutedRequested) setVolume(0);
+		return ok;
+	}
+
+	public override function play():Bool
+	{
+		final ok = super.play();
+		if (ok && _mutedRequested) setVolume(0);
+		if (ok && !_startFired)
+		{
+			_startFired = true;
+			runCallbacks(_startCallbacks);
+		}
+		return ok;
+	}
+
+	public override function update(elapsed:Float):Void
+	{
+		super.update(elapsed);
+
+		if (playing) _time += elapsed;
+		final secs:Float = super.time / 1000.0;
+		if (secs > 0 && Math.abs(secs - _time) > 0.05) _time = secs;
+
+		if (ClientPrefs.subtitles)
+		{
+			captions.time = _time;
+			captions.update(elapsed);
+		}
+	}
+
+	public override function draw():Void
+	{
+		super.draw();
+		if (ClientPrefs.subtitles)
+		{
+			captions.cameras = cameras;
+			captions.draw();
+		}
+	}
+
+	inline function get_length():Float
+	{
+		final d = duration;
+		return d > 0 ? (d / 1000.0) : -1;
+	}
+
+	inline function get_playing():Bool return isPlaying;
+	inline function get_percent():Float return position;
+
+	public override function destroy():Void
+	{
+		if (_destroyed) return;
+		_destroyed = true;
+		kill();
+		if (instances.contains(this)) instances.remove(this);
+		_endCallbacks.resize(0);
+		_startCallbacks.resize(0);
+		_formatCallbacks.resize(0);
+		// Keep the short deferred teardown after the current draw finishes.
+		stop();
+		FlxTimer.wait(0.15, finishDestroy);
+	}
+
+	function finishDestroy():Void
+	{
+		super.destroy();
+	}
+
+	public static function forEach(func:FunkinVideoSprite->Void):Void
+	{
+		for (video in instances)
+			if (video != null) func(video);
+	}
+
+	public static function forEachAlive(func:FunkinVideoSprite->Void):Void
+	{
+		for (video in instances)
+			if (video != null && video.exists && video.alive) func(video);
+	}
+}
+#else
 import hxvlc.flixel.FlxVideoSprite;
 import #if (hxvlc > "2.2.6") hxvlc.openfl.Location #else hxvlc.util.Location #end;
 
@@ -13,75 +277,22 @@ import funkin.objects.FunkinCaption;
  * Handles video playback as a `FlxSprite`. Has additional features for ease
  * 
  * If used in `PlayState`, will autopause when the game is paused too
- * 
- * General Usage:
- * ```haxe
- * 	var video = new FunkinVideoSprite(x,y);
- * 	add(video);
- * 	video.onFormat(()->{
- * 		video.setGraphicSize(0,FlxG.height);
- * 		video.updateHitbox();
- * 		video.screenCenter(FlxAxes.X);
- * 
- * 	});
- * 	if (video.load(Paths.video('pathToVideo')))
- * 	{
- *		video.delayAndStart();
- * 	}
- * ```
  */
 @:access(hxvlc.openfl.Video)
 class FunkinVideoSprite extends FlxVideoSprite
 {
-	/**
-	 * All currently active video instances
-	 */
 	public static final instances:Array<FunkinVideoSprite> = [];
-	
-	/**
-	 * Video loading argument to make the video loop
-	 * 
-	 * Usage:
-	 * ```haxe
-	 * video.load(Paths.video(''),[FunkinVideoSprite.looping]);
-	 * ```
-	 */
 	public static final looping:String = ':input-repeat=65535';
-	
-	/**
-	 * Video loading argument to make the video muted
-	 * Use if your video doesnt require audio
-	 * 
-	 * Usage:
-	 * ```haxe
-	 * video.load(Paths.video(''),[FunkinVideoSprite.muted]);
-	 * ```
-	 */
 	public static final muted:String = ':no-audio';
 	
-	/**
-	 * Manually initiates the Libvlc instance
-	 */
 	public static function init()
 	{
 		hxvlc.util.Handle.init();
 	}
 	
-	/**
-	 * Bool that decides if `this` should be affected by states
-	 * 
-	 * Disable this if you dont want your video to pause when paused in `PlayState`
-	 */
 	public var tiedToGame:Bool = true;
-	
 	public var captions:FunkinCaptionGroup;
 	
-	/**
-	 * Creates a new FunkinVideoSprite
-	 * @param x `x` position
-	 * @param y `y` position
-	 * @param oneTimeUse if `true` on video complete, the video will self destroy
-	 */
 	public function new(x:Float = 0, y:Float = 0, oneTimeUse:Bool = true)
 	{
 		super(x, y);
@@ -93,55 +304,33 @@ class FunkinVideoSprite extends FlxVideoSprite
 		if (oneTimeUse) bitmap.onEndReached.add(this.destroy, true, -10);
 	}
 	
-	/**
-	 * Starts the video but sets a delay before starting
-	 * 
-	 * Recommended over `this.play`
-	 * @param delay The delay before the video starts. default is next update call
-	 */
 	public function delayAndStart(delay:Float = 0)
 	{
 		FlxTimer.wait(delay, play);
 	}
 	
-	/**
-	 * Adds a event to be dispatched when the video reaches its end
-	 * @param func the event to be called
-	 * @param once if this event should be dispatched once, or every time the video ends.
-	 */
 	public function onEnd(func:Void->Void, once:Bool = false, priority:Int = 0)
 	{
 		bitmap.onEndReached.add(func, once, priority);
 	}
 	
-	/**
-	 * Adds a event to be dispatched when the video starts
-	 * @param func the event to be called
-	 * @param once if this event should be dispatched once, or every time the video ends.
-	 */
 	public function onStart(func:Void->Void, once:Bool = false, priority:Int = 0)
 	{
 		bitmap.onOpening.add(func, once, priority);
 	}
 	
-	/**
-	 * Adds a event to be dispatched when the video has formatted itself 
-	 * 
-	 * Recommended to setup ur video during this event
-	 * example: 
-	 * ```haxe
-	 * 	onFormat(()->{
-	 * 		this.scale.set(3,3);
-	 * 		this.updateHitbox();
-	 * 		this.cameras = [camera];
-	 * 	});
-	 * ```
-	 * @param func the event to be called
-	 * @param once if this event should be dispatched once, or every time the video ends.
-	 */
 	public function onFormat(func:Void->Void, once:Bool = false, priority:Int = 0)
 	{
 		bitmap.onFormatSetup.add(func, once, priority);
+	}
+
+	public function skip():Void
+	{
+		if (bitmap != null && bitmap.onEndReached != null)
+		{
+			kill();
+			bitmap.onEndReached.dispatch();
+		}
 	}
 	
 	var _time:Float = -1;
@@ -151,7 +340,7 @@ class FunkinVideoSprite extends FlxVideoSprite
 	public var playing(get, never):Bool;
 	public var percent(get, never):Float;
 	
-	public override function update(elapsed:Float):Void // flxsound reference
+	public override function update(elapsed:Float):Void
 	{
 		super.update(elapsed);
 		
@@ -195,7 +384,7 @@ class FunkinVideoSprite extends FlxVideoSprite
 	inline function get_playing():Bool return bitmap.isPlaying;
 	inline function get_percent():Float return bitmap.position;
 	
-	inline function int64ToFloat(int:haxe.Int64):Float return (int.high * 4294967296. + (int.low >>> 0)); // thanks stack overflow
+	inline function int64ToFloat(int:haxe.Int64):Float return (int.high * 4294967296. + (int.low >>> 0));
 	
 	public override function load(location:Location, ?options:Array<String>):Bool
 	{
@@ -237,22 +426,17 @@ class FunkinVideoSprite extends FlxVideoSprite
 		super.destroy();
 	}
 	
-	/**
-	 * Iterates over `FunkinVideoSprite.instances` and calls a function on them
-	 */
 	public static function forEach(func:FunkinVideoSprite->Void)
 	{
 		for (video in instances)
 			if (video != null) func(video);
 	}
 	
-	/**
-	 * Iterates over `FunkinVideoSprite.instances` and calls a function on them
-	 */
 	public static function forEachAlive(func:FunkinVideoSprite->Void)
 	{
 		for (video in instances)
 			if (video != null && video.exists && video.alive) func(video);
 	}
 }
+#end
 #end

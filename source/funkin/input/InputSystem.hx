@@ -53,6 +53,7 @@ class InputSystem implements flixel.util.IFlxDestroyable extends EventDispatcher
 	 * The current controls instance used for this input system
 	 */
 	public var controls:funkin.input.Controls;
+	public var localVersus:Bool = false;
 	
 	// the actions themselves
 	public var pressedActions:Array<FlxActionDigital> = [];
@@ -86,11 +87,12 @@ class InputSystem implements flixel.util.IFlxDestroyable extends EventDispatcher
 	 * Creates a new input system
 	 * @param controls 
 	 */
-	public function new(?controls:Controls)
+	public function new(?controls:Controls, localVersus:Bool = false)
 	{
 		super();
 		
 		this.controls = controls ?? Controls.instance;
+		this.localVersus = localVersus;
 		
 		for (noteData => action in ACTION_LIST)
 		{
@@ -129,7 +131,7 @@ class InputSystem implements flixel.util.IFlxDestroyable extends EventDispatcher
 		
 		FlxG.stage.addEventListener(KeyboardEvent.KEY_DOWN, onKeyboardEvent);
 		FlxG.stage.addEventListener(KeyboardEvent.KEY_UP, onKeyboardEvent);
-		#if FLX_GAMEINPUT_API
+		#if (FLX_GAMEINPUT_API && !switch)
 		for (id in this.controls.gamepadsAdded)
 			addGamepad(FlxG.gamepads.getByID(id));
 		FlxG.gamepads.deviceConnected.add(addGamepad);
@@ -141,8 +143,12 @@ class InputSystem implements flixel.util.IFlxDestroyable extends EventDispatcher
 	 * Checks if a note direction is pressed
 	 * @param noteData 
 	 */
-	public function inputPressed(noteData:Int)
+	public function inputPressed(noteData:Int, player:Int = 0)
 	{
+		#if switch
+		if (localVersus) return funkin.nx.NXControllerManager.checkActionForPlayer(ACTION_LIST[noteData], player);
+		if (funkin.nx.NXControllerManager.checkAction(ACTION_LIST[noteData])) return true;
+		#end
 		return pressedActions[noteData].check();
 	}
 	
@@ -152,6 +158,10 @@ class InputSystem implements flixel.util.IFlxDestroyable extends EventDispatcher
 	 */
 	public function inputJustPressed(noteData:Int)
 	{
+		#if switch
+		final pAction:Action = '${ACTION_LIST[noteData]}-press';
+		if (funkin.nx.NXControllerManager.checkAction(pAction)) return true;
+		#end
 		return justPressedActions[noteData].check();
 	}
 	
@@ -161,6 +171,10 @@ class InputSystem implements flixel.util.IFlxDestroyable extends EventDispatcher
 	 */
 	public function inputJustReleased(noteData:Int)
 	{
+		#if switch
+		final rAction:Action = '${ACTION_LIST[noteData]}-release';
+		if (funkin.nx.NXControllerManager.checkAction(rAction)) return true;
+		#end
 		return justReleasedActions[noteData].check();
 	}
 	
@@ -170,21 +184,54 @@ class InputSystem implements flixel.util.IFlxDestroyable extends EventDispatcher
 	@:nullSafety(Off)
 	public function update():Void
 	{
+		#if switch
+		final now:Float = System.getTimer();
+		for (noteData in 0...4)
+		{
+			final playerCount = localVersus ? 2 : 1;
+			for (player in 0...playerCount)
+			{
+				final btns = funkin.nx.NXControllerManager.getNoteButtons(noteData, player);
+				var firedPress = false;
+				var firedRelease = false;
+				for (btn in btns)
+				{
+					if (!firedPress && funkin.nx.NXControllerManager.justPressedForPlayer(player, btn))
+					{
+						firedPress = true;
+						dispatchEvent(new InputEvent(InputEvent.INPUT_PRESSED, false, true, noteData, Gamepad(player), cast btn, now));
+					}
+					if (!firedRelease && funkin.nx.NXControllerManager.justReleasedForPlayer(player, btn))
+					{
+						firedRelease = true;
+						dispatchEvent(new InputEvent(InputEvent.INPUT_RELEASED, false, true, noteData, Gamepad(player), cast btn, now));
+					}
+				}
+				if (player == 0 && !firedPress && funkin.nx.NXControllerManager.touchLaneJustPressed[noteData])
+				{
+					dispatchEvent(new InputEvent(InputEvent.INPUT_PRESSED, false, true, noteData, Gamepad(0), 100 + noteData, now));
+				}
+				if (player == 0 && !firedRelease && funkin.nx.NXControllerManager.touchLaneJustReleased[noteData])
+				{
+					dispatchEvent(new InputEvent(InputEvent.INPUT_RELEASED, false, true, noteData, Gamepad(0), 100 + noteData, now));
+				}
+			}
+		}
+		#else
 		while (awaitingAxisEvents.length > 0)
 		{
 			final info = awaitingAxisEvents.shift();
 			if (info.gamepad.checkStatus(info.id, JUST_PRESSED)) onInputEvent(InputEvent.INPUT_PRESSED, Gamepad(info.gamepad.id), info.id, info.timer);
 			else if (info.gamepad.checkStatus(info.id, JUST_RELEASED)) onInputEvent(InputEvent.INPUT_RELEASED, Gamepad(info.gamepad.id), info.id, info.timer);
 		}
-		// while (awaitingEvents.length > 0)
-		// 	dispatchEvent(awaitingEvents.shift());
+		#end
 	}
 	
 	public function destroy():Void
 	{
 		FlxG.stage.removeEventListener(KeyboardEvent.KEY_DOWN, onKeyboardEvent);
 		FlxG.stage.removeEventListener(KeyboardEvent.KEY_UP, onKeyboardEvent);
-		#if FLX_GAMEINPUT_API
+		#if (FLX_GAMEINPUT_API && !switch)
 		for (gamepad in _gamepadMap.keys())
 			removeGamepad(gamepad);
 		FlxG.gamepads.deviceConnected.remove(addGamepad);

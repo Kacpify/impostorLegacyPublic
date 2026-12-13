@@ -24,6 +24,9 @@ class OptionsState extends MusicBeatState
 		'graphics',
 		'visualsui',
 		'misc',
+		#if switch
+		'switch',
+		#end
 		'credits'
 	];
 	
@@ -93,6 +96,10 @@ class OptionsState extends MusicBeatState
 				openSubState(new funkin.states.options.LanguageSubState());
 			case 'misc':
 				openSubState(new funkin.states.options.MiscSubState());
+			#if switch
+			case 'switch':
+				openSubState(new funkin.states.options.SwitchSettingsSubState());
+			#end
 			case 'credits':
 				openSubState(new funkin.states.substates.CreditsRollSubState(true, resumeMenuMusic, resumeMenuMusic));
 		}
@@ -150,7 +157,7 @@ class OptionsState extends MusicBeatState
 			
 			for (i in 0...options.length)
 			{
-				var txt:FlxText = new FlxText(buttonBaseX, buttonBaseY + (buttonSpacing * i), 320, Lang.str('opt_category_' + options[i]));
+				var 				txt:FlxText = new FlxText(buttonBaseX, buttonBaseY + (buttonSpacing * i), 320, Lang.str('opt_category_' + options[i], options[i] == 'switch' ? 'Switch' : options[i]));
 				txt.setFormat(Paths.font("vcr.ttf"), OPTION_LABEL_BASE_SIZE, FlxColor.WHITE, FlxTextAlign.LEFT, FlxTextBorderStyle.OUTLINE, FlxColor.BLACK);
 				txt.borderSize = 2;
 				txt.antialiasing = ClientPrefs.globalAntialiasing;
@@ -235,7 +242,7 @@ class OptionsState extends MusicBeatState
 		
 		for (txt in optionTexts.members)
 		{
-			txt.text = Lang.str('opt_category_' + options[txt.ID]);
+			txt.text = Lang.str('opt_category_' + options[txt.ID], options[txt.ID] == 'switch' ? 'Switch' : options[txt.ID]);
 			fitLeftOptionLabel(txt);
 		}
 		

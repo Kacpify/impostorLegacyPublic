@@ -73,6 +73,39 @@
                 "-DFORCED_ANSI"
             ]
         },
+        {
+            "label": "Switch / Debug",
+            "target": "switch",
+            "args": [
+                "-debug",
+                "-DHX_NX"
+            ],
+            "enabled": true
+        },
+        {
+            "label": "Switch / Release",
+            "target": "switch",
+            "args": [
+                "-DHX_NX"
+            ],
+            "enabled": true
+        },
+        {
+            "label": "Switch / Final",
+            "target": "switch",
+            "args": [
+                "-final",
+                "-DHX_NX"
+            ],
+            "enabled": true
+        },
+    ],
+    "lime.targets": [
+        {
+            "name": "switch",
+            "label": "Switch",
+            "enabled": true
+        }
     ],
     "[haxe]": {
         "editor.formatOnSave": true,

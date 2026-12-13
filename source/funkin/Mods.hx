@@ -104,14 +104,27 @@ class Mods
 		'lang'
 	];
 	
+	static inline function getModsListPath():String
+	{
+		#if switch
+		return funkin.nx.SwitchSystem.ROOT_DIR + '/modsList.txt';
+		#else
+		return 'modsList.txt';
+		#end
+	}
+
 	/**
 	 * makes `modsList.txt` in the case it doesnt exist
 	 */
 	static function ensureModsListExists()
 	{
-		if (!FunkinAssets.exists('modsList.txt'))
+		final listPath = getModsListPath();
+		#if switch
+		funkin.nx.SwitchSystem.ensureDir(funkin.nx.SwitchSystem.ROOT_DIR);
+		#end
+		if (!FunkinAssets.exists(listPath))
 		{
-			File.saveContent('modsList.txt', '');
+			try { File.saveContent(listPath, ''); } catch (e:Dynamic) {}
 		}
 	}
 	
@@ -142,9 +155,9 @@ class Mods
 	{
 		var list:Array<String> = [];
 		#if MODS_ALLOWED
-		var modsFolder:String = Paths.mods();
-		if (FileSystem.exists(modsFolder))
+		for (modsFolder in Paths.getModRoots())
 		{
+			if (!FileSystem.exists(modsFolder)) continue;
 			for (folder in FileSystem.readDirectory(modsFolder))
 			{
 				var path = haxe.io.Path.join([modsFolder, folder]);
@@ -249,7 +262,7 @@ class Mods
 		
 		var write:Bool = false;
 		
-		for (mod in CoolUtil.coolTextFile('modsList.txt'))
+		for (mod in CoolUtil.coolTextFile(getModsListPath()))
 		{
 			final dat:Array<String> = mod.split('|');
 			final folder:String = dat[0], modEnabled:Bool = (dat[1] == '1');
@@ -306,7 +319,7 @@ class Mods
 			fileStr += '$mod|${enabled.contains(mod) ? '1' : '0'}';
 		}
 		
-		File.saveContent('modsList.txt', fileStr);
+		try { File.saveContent(getModsListPath(), fileStr); } catch (e:Dynamic) {}
 	}
 	
 	public static function loadTopMod()
@@ -330,11 +343,14 @@ class Mods
 		
 		inline function resetIcon()
 		{
+			#if !switch
 			final path = Paths.getPath('images/branding/icon/icon64.png', NORMAL);
 			
 			if (FunkinAssets.exists(path)) FlxG.stage.window.setIcon(Image.fromBytes(FunkinAssets.getBytes(path)));
+			#end
 		}
 		
+		#if !switch
 		if (pack.iconFile != null)
 		{
 			final path = Paths.getPath('images/${pack.iconFile}.png', NORMAL);
@@ -347,6 +363,7 @@ class Mods
 			}
 		}
 		else resetIcon();
+		#end
 		
 		if (pack.defaultTransition != null)
 		{

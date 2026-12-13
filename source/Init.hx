@@ -18,8 +18,17 @@ class Init extends FlxState
 	{
 		// load settings/save
 		funkin.input.Controls.init();
+		#if switch
+		funkin.nx.NXControllerManager.init();
+		#end
 		
 		ClientPrefs.load();
+		#if switch
+		funkin.backend.Logger.log(
+			'Run settings: cpuBoostLoadOnly=${ClientPrefs.switchCpuBoost} gpuMinimumDuringFastLoad=true streamedMusicPref=${ClientPrefs.streamedMusic} streamedMusicEffective=false gpuCaching=${ClientPrefs.gpuCaching} antialiasing=${ClientPrefs.globalAntialiasing} lowQuality=${ClientPrefs.lowQuality}',
+			funkin.backend.Logger.Severity.NOTICE);
+		funkin.nx.SwitchPerfOverlay.init();
+		#end
 		
 		funkin.data.Highscore.load();
 		
@@ -27,7 +36,9 @@ class Init extends FlxState
 		
 		FlxSprite.defaultAntialiasing = ClientPrefs.globalAntialiasing;
 		
+		#if DISCORD_ALLOWED
 		DiscordClient.check();
+		#end
 		
 		#if MODS_ALLOWED
 		funkin.Mods.pushGlobalMods();
@@ -57,7 +68,9 @@ class Init extends FlxState
 		
 		funkin.backend.plugins.DebugTextPlugin.init();
 		
+		#if !switch
 		funkin.backend.plugins.FullScreenPlugin.init();
+		#end
 		
 		funkin.scripts.FunkinScript.init();
 		
@@ -77,6 +90,13 @@ class Init extends FlxState
 		super.create();
 		
 		final nextState:Class<FlxState> = Main.startMeta.skipSplash || !ClientPrefs.toggleSplashScreen ? Main.startMeta.initialState : Splash;
+		#if switch
+		if (funkin.nx.SwitchSystem.isRunningAsApplet())
+		{
+			FlxG.switchState(() -> new funkin.nx.AppletGuardState(nextState));
+			return;
+		}
+		#end
 		FlxG.switchState(() -> Type.createInstance(nextState, []));
 	}
 }

@@ -80,6 +80,7 @@ class FreeplayState extends AmongUIState
 {
 	public var weeks:Array<FreeplayWeek> = []; // Freeplay Weeks, put your shit in here
 	
+	public static var localVersusMode:Bool = false;
 	public static var curMonth:Int = 0;
 	public static var curSelect:Int = 0;
 	
@@ -119,6 +120,7 @@ class FreeplayState extends AmongUIState
 	
 	var infoText:FlxText;
 	var sectionText:FlxText;
+	var versusStatusText:FlxText;
 	var score_rating:Array<String>;
 	
 	var CARD_X:Float = 70;
@@ -213,6 +215,12 @@ class FreeplayState extends AmongUIState
 		infoText.setFormat(Paths.font("vcr.ttf"), 36, FlxColor.WHITE, FlxTextAlign.RIGHT, FlxTextBorderStyle.OUTLINE, FlxColor.BLACK);
 		infoText.camera = camUpper;
 		add(infoText);
+
+		versusStatusText = new FlxText(0, FlxG.height - 110, FlxG.width, '', 20);
+		versusStatusText.setFormat(Paths.font("vcr.ttf"), 20, FlxColor.WHITE, FlxTextAlign.CENTER, FlxTextBorderStyle.OUTLINE, FlxColor.BLACK);
+		versusStatusText.camera = camUpper;
+		versusStatusText.visible = localVersusMode;
+		add(versusStatusText);
 		
 		// look mom! new controls system!
 		var bottomControls:AmongControls = new AmongControls([
@@ -568,6 +576,15 @@ class FreeplayState extends AmongUIState
 		}
 		else
 		{
+			#if switch
+			if (localVersusMode && !funkin.nx.NXControllerManager.isPlayerConnected(1))
+			{
+				versusStatusText.text = 'Connect a second controller or sideways Joy-Con for Player 2.';
+				FlxG.sound.play(Paths.sound('cancelMenu'), 0.7);
+				return;
+			}
+			#end
+
 			lockMovement = true;
 			
 			switch (s.songName)
@@ -595,15 +612,25 @@ class FreeplayState extends AmongUIState
 	
 	override function update(elapsed:Float)
 	{
+		#if switch
+		if (localVersusMode && versusStatusText != null)
+		{
+			versusStatusText.visible = true;
+			versusStatusText.text = funkin.nx.NXControllerManager.isPlayerConnected(1)
+				? 'LOCAL VS: P1 uses the left chart side; P2 uses the right chart side.'
+				: 'LOCAL VS: Connect a second controller or sideways Joy-Con.';
+		}
+		#end
+
 		if (!lockMovement && cutscenePhase == NONE)
 		{
-			if (FlxG.keys.justPressed.TAB || FlxG.gamepads.anyJustPressed(X))
+			if (FlxG.keys.justPressed.TAB || FlxG.gamepads.anyJustPressed(X) #if switch || funkin.nx.NXControllerManager.justPressed(X) #end)
 			{
 				lockMovement = true;
 				FlxG.sound.play(Paths.sound('scrollMenu'), 0.6);
 				openSubState(new CosmeticsSubstate());
 			}
-			if (FlxG.keys.justPressed.CONTROL || FlxG.gamepads.anyJustPressed(Y) || (FlxG.mouse.overlaps(menuWeekSelect) && FlxG.mouse.justPressed))
+			if (FlxG.keys.justPressed.CONTROL || FlxG.gamepads.anyJustPressed(Y) #if switch || funkin.nx.NXControllerManager.justPressed(Y) || (funkin.nx.NXControllerManager.touchJustPressed && funkin.nx.NXControllerManager.touchOverlaps(menuWeekSelect)) #end || (FlxG.mouse.overlaps(menuWeekSelect) && FlxG.mouse.justPressed))
 			{
 				lockMovement = true;
 				FlxG.sound.play(Paths.sound('scrollMenu'), 0.6);
@@ -811,6 +838,7 @@ class FreeplayState extends AmongUIState
 	
 	public static function loadSong(song:String, silent:Bool = false):Void
 	{
+		PlayState.localVersusMode = localVersusMode;
 		// PlayState.storyMeta.difficulty = 1; // This would be 2 but I just made them all normal difficulty because -hard was annoying lol
 		
 		final ret = PlayState.prepareForSong(song);

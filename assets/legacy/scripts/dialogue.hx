@@ -79,22 +79,29 @@ function onCreatePost()
 	skipText.zIndex = 12;
 }
 
-function onVidEnd()
+function onVidEnd(resumeGameplay:Bool = true)
 {
 	hideCaption();
 	
-	video.destroy();
+	if (video != null)
+	{
+		remove(video, true);
+		video.destroy();
+	}
 	vidPlaying = false;
 	camGame.visible = true;
-	skipText.visible = false;
+	if (skipText != null) skipText.visible = false;
 	// ^ for windowed fullscreen
-	if (dialogueAfter && (PlayState.isStoryMode || !videoCheckStory))
+	if (resumeGameplay && PlayState.instance != null && !PlayState.instance.endingSong)
 	{
-		readDialogue();
-	}
-	else
-	{
-		startCountdown();
+		if (dialogueAfter && (PlayState.isStoryMode || !videoCheckStory))
+		{
+			readDialogue();
+		}
+		else
+		{
+			startCountdown();
+		}
 	}
 	
 	if (blackYnot != null) FlxTween.tween(blackYnot, {alpha: 0}, 0.5, {onComplete: function() blackYnot.kill()});
@@ -136,9 +143,11 @@ public function videoCutscene(?vid:String = 'sussus-moogus', ?dAfter:Bool, ?canS
 	
 	add(video);
 	
-	if (onEnd != null) video.onEnd(onEnd);
 	if (onFormat != null) video.onFormat(onFormat);
-	video.onEnd(onVidEnd);
+	video.onEnd(() -> {
+		onVidEnd(onEnd == null);
+		if (onEnd != null) onEnd();
+	});
 	
 	if (video.load(Paths.video(Paths.sanitize(vid))))
 	{
@@ -146,8 +155,8 @@ public function videoCutscene(?vid:String = 'sussus-moogus', ?dAfter:Bool, ?canS
 	}
 	else
 	{
+		onVidEnd(onEnd == null);
 		if (onEnd != null) onEnd();
-		onVidEnd();
 	}
 }
 
@@ -155,13 +164,14 @@ public function textFade()
 {
 	if (!skippableVideo) return;
 	
+	FlxTween.cancelTweensOf(skipText);
 	skipText.visible = true;
 	skipText.alpha = 0;
 	FlxTween.tween(skipText, {alpha: .5}, 2, {ease: FlxEase.sineInOut});
 	FlxTween.tween(skipText, {alpha: 0}, 3, {startDelay: 4, ease: FlxEase.sineInOut});
 	
 	skipText.camera = camOther;
-	add(skipText);
+	if (!members.contains(skipText)) add(skipText);
 }
 
 /**
@@ -576,8 +586,7 @@ function onUpdate(elapsed)
 		
 		if (controls.BACK && skippableVideo)
 		{
-			video.kill();
-			video.bitmap.onEndReached.dispatch();
+			video.skip();
 		}
 	}
 }

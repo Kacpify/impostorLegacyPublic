@@ -278,8 +278,35 @@ class PlayField extends FlxTypedContainer<StrumNote>
 		removeNote(note);
 	}
 	
-	public static function noteHit(note:Note, field:PlayField):Void
+	public 	// Resolved once. Paths.sound() checks .ogg/.wav on disk every call, which
+	// happened on every note hit before.
+	static var _hitsound:Null<openfl.media.Sound> = null;
+	
+	static function getHitsound():openfl.media.Sound
 	{
+		final cached = _hitsound;
+		return cached != null ? cached : (_hitsound = Paths.sound('hitsound'));
+	}
+	
+	#if switch
+	private static var hitPerfMax:Map<String, Float> = new Map();
+	private static var hitPerfLastFlush:Float = 0;
+	private static function hitPerfMark(name:String, start:Float):Void
+	{
+		final now = haxe.Timer.stamp();
+		final ms = (now - start) * 1000;
+		if (ms > (hitPerfMax.get(name) ?? 0)) hitPerfMax.set(name, ms);
+		if (now - hitPerfLastFlush < 2) return;
+		hitPerfLastFlush = now;
+		for (section => maximum in hitPerfMax)
+			if (maximum > 3) trace('noteHit perf $section max=${Std.int(maximum * 10) / 10}ms');
+		hitPerfMax.clear();
+	}
+	#end
+
+	static function noteHit(note:Note, field:PlayField):Void
+	{
+		#if switch var hitStart = haxe.Timer.stamp(); #end
 		var scriptFunc:String = '';
 		if (field.playerControls) scriptFunc = 'goodNoteHit';
 		else scriptFunc = field.ID == 1 ? 'opponentNoteHit' : 'extraNoteHit';
@@ -322,8 +349,16 @@ class PlayField extends FlxTypedContainer<StrumNote>
 		if (field.playerControls)
 		{
 			if (note.wasGoodHit || field.autoPlayed && (note.ignoreNote || note.hitCausesMiss || note.canMiss)) return;
+			#if switch
+			if (!field.autoPlayed && !note.isSustainNote)
+			{
+				final rumbleStart = haxe.Timer.stamp();
+				funkin.nx.NXControllerManager.rumbleNoteHit(note.noteData);
+				hitPerfMark('rumble', rumbleStart);
+			}
+			#end
 			
-			if (ClientPrefs.hitsoundVolume > 0 && !note.hitsoundDisabled) FlxG.sound.play(Paths.sound('hitsound'), ClientPrefs.hitsoundVolume);
+			if (ClientPrefs.hitsoundVolume > 0 && !note.hitsoundDisabled) FlxG.sound.play(getHitsound(), ClientPrefs.hitsoundVolume);
 			
 			if (note.hitCausesMiss)
 			{
@@ -338,15 +373,39 @@ class PlayField extends FlxTypedContainer<StrumNote>
 			
 			final susMult:Float = (note.isSustainNote ? 1 / PlayState.instance.holdSubdivisions : 1);
 			
-			PlayState.instance.health += note.hitHealth * PlayState.instance.healthGain * susMult;
-			PlayState.instance.missCombo = 0;
+			if (!PlayState.localVersusMode)
+			{
+				PlayState.instance.health += note.hitHealth * PlayState.instance.healthGain * susMult;
+				PlayState.instance.missCombo = 0;
+			}
 		}
 		
-		var chars:Array<Null<Character>> = note.gfNote ? [PlayState.instance.gf] : field.singers;
-		if (note.owner != null) chars = (note.singers != null && note.singers.length > 0 ? note.singers : [note.owner]);
+		// No temporary array here. noteHit() runs on every single note, and this used
+		// to allocate a new array each time.
+		final hold:Bool = field.playerControls;
 		
-		for (char in chars)
-			if (char != null) characterSing(char, note, field.playerControls);
+		if (note.owner != null)
+		{
+			final singers = note.singers;
+			
+			if (singers != null && singers.length > 0)
+			{
+				for (char in singers)
+					if (char != null) characterSing(char, note, hold);
+			}
+			else characterSing(note.owner, note, hold);
+		}
+		else if (note.gfNote)
+		{
+			final gf = PlayState.instance.gf;
+			
+			if (gf != null) characterSing(gf, note, hold);
+		}
+		else
+		{
+			for (char in field.singers)
+				if (char != null) characterSing(char, note, hold);
+		}
 			
 		note.wasGoodHit = true;
 		
@@ -356,15 +415,19 @@ class PlayField extends FlxTypedContainer<StrumNote>
 			shouldSplash = ((note.ratingData = Rating.judgeNote(note, Math.abs(note.strumTime - Conductor.songPosition + ClientPrefs.ratingOffset) / PlayState.instance?.playbackRate)).ratingMod >= 1);
 		}
 		
+		#if switch var stageStart = haxe.Timer.stamp(); #end
 		if (field.noteSplashes && shouldSplash) field.spawnSplash(note);
 		field.spawnSusSplash(note, field.playerControls);
+		#if switch hitPerfMark('splashes', stageStart); stageStart = haxe.Timer.stamp(); #end
 		
 		final globalScript = PlayState.instance.callNoteTypeScript(note.noteType, 'hit', scriptArgs);
 		
 		final noteScriptRet = PlayState.instance.callNoteTypeScript(note.noteType, scriptFunc, scriptArgs);
 		if (noteScriptRet != ScriptConstants.STOP_FUNC) PlayState.instance.scripts.call(scriptFunc, scriptArgs, false, [note.noteType]);
+		#if switch hitPerfMark('scripts', stageStart); #end
 		
 		if (!note.isSustainNote) field.disposeNote(note);
+		#if switch hitPerfMark('total', hitStart); #end
 	}
 	
 	public static function noteMiss(note:Note, field:PlayField):Void
@@ -373,16 +436,22 @@ class PlayField extends FlxTypedContainer<StrumNote>
 		
 		if (field.playerControls)
 		{
-			final missMult:Float = (note.missHealth * PlayState.instance.healthLoss);
-			
-			if (!note.isSustainNote)
+			#if switch
+			if (!note.isSustainNote) funkin.nx.NXControllerManager.rumbleNoteMiss();
+			#end
+			if (!PlayState.localVersusMode)
 			{
-				var combo = (++ PlayState.instance.missCombo);
-				PlayState.instance.health -= (missMult * (combo + 1) / 2);
-			}
-			else
-			{
-				PlayState.instance.health -= (missMult * susMult);
+				final missMult:Float = (note.missHealth * PlayState.instance.healthLoss);
+
+				if (!note.isSustainNote)
+				{
+					var combo = (++ PlayState.instance.missCombo);
+					PlayState.instance.health -= (missMult * (combo + 1) / 2);
+				}
+				else
+				{
+					PlayState.instance.health -= (missMult * susMult);
+				}
 			}
 		}
 		

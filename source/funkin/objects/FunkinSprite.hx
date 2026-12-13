@@ -108,12 +108,22 @@ class FunkinSprite extends FlxAnimate
 					
 					framesFound.push(atlas);
 				}
+				else
+				{
+					funkin.backend.Logger.log('Failed to load FlxAnimate atlas [$path]', funkin.backend.Logger.Severity.WARN);
+				}
 			}
 			else
 			{
 				var atlas = Paths.getAtlasFrames(path, mode);
-				
-				if (atlas != null) framesFound.push(atlas);
+				if (atlas != null)
+				{
+					framesFound.push(atlas);
+				}
+				else
+				{
+					funkin.backend.Logger.log('Failed to load Sparrow/Packer atlas [$path]', funkin.backend.Logger.Severity.WARN);
+				}
 			}
 		}
 		

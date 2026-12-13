@@ -23,7 +23,7 @@ import sys.io.*;
 
 import funkin.api.DiscordClient;
 
-#if VIDEOS_ALLOWED
+#if (VIDEOS_ALLOWED && !switch)
 import hxvlc.flixel.*;
 #end
 

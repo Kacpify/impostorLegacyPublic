@@ -241,6 +241,8 @@ class PsychHUD extends BaseHUD
 		iconP2.flipX = !iconP2.flipX;
 	}
 	
+	private var lastDisplayedSecond:Int = -1;
+
 	override function update(elapsed:Float)
 	{
 		healthLerp = FlxMath.lerp(healthLerp, parent.health, 0.15);
@@ -254,7 +256,15 @@ class PsychHUD extends BaseHUD
 		
 		var songCalc:Float = (ClientPrefs.timeBarType == 'Time Left' ? (parent.songLength - curTime) : curTime);
 		
-		if (ClientPrefs.timeBarType != 'Song Name') timeTxt.text = FlxStringUtil.formatTime(Math.floor(songCalc / 1000), false);
+		if (ClientPrefs.timeBarType != 'Song Name')
+		{
+			final second = Math.floor(songCalc / 1000);
+			if (second != lastDisplayedSecond)
+			{
+				lastDisplayedSecond = second;
+				timeTxt.text = FlxStringUtil.formatTime(second, false);
+			}
+		}
 		
 		super.update(elapsed);
 	}
@@ -293,7 +303,10 @@ class PsychHUD extends BaseHUD
 		if (showRating)
 		{
 			ratingGraphic.alpha = 1;
-			ratingGraphic.loadGraphic(Paths.image(ratingPrefix + ratingImage + ratingSuffix));
+			// loadGraphic() recalculates frames and hitbox. Only do that when the
+			// rating image actually changes, not on every single note.
+			final graphic = Paths.image(ratingPrefix + ratingImage + ratingSuffix);
+			if (ratingGraphic.graphic != graphic) ratingGraphic.loadGraphic(graphic);
 			ratingGraphic.screenCenter();
 			ratingGraphic.x = posX - 40;
 			ratingGraphic.y -= 60;
@@ -325,7 +338,9 @@ class PsychHUD extends BaseHUD
 			for (i => d in separatedScore)
 			{
 				var numScore:FlxSprite = ratingNumGroup.recycle(FlxSprite);
-				numScore.loadGraphic(Paths.image(ratingPrefix + 'num' + d + ratingSuffix));
+				final numGraphic = Paths.image(ratingPrefix + 'num' + d + ratingSuffix);
+				// Recycled sprites often already show this digit.
+				if (numScore.graphic != numGraphic) numScore.loadGraphic(numGraphic);
 				numScore.alpha = 1;
 				numScore.screenCenter();
 				numScore.x = posX + (43 * i) - 90;

@@ -15,14 +15,23 @@ enum abstract VsyncMode(String) from String to String
 	var ADAPTIVE = 'Adaptive';
 	
 	@:to
-	public function toLimeVsyncMode():lime.ui.WindowVSyncMode
+	public function toLimeVsyncMode():#if switch lime.app.VSyncMode #else lime.ui.WindowVSyncMode #end
 	{
+		#if switch
+		return switch (this)
+		{
+			default: lime.app.VSyncMode.Off;
+			case ON: lime.app.VSyncMode.On;
+			case ADAPTIVE: lime.app.VSyncMode.Adaptive;
+		}
+		#else
 		return switch (this)
 		{
 			default: lime.ui.WindowVSyncMode.OFF;
 			case ON: lime.ui.WindowVSyncMode.ON;
 			case ADAPTIVE: lime.ui.WindowVSyncMode.ADAPTIVE;
 		}
+		#end
 	}
 	
 	@:from
@@ -100,7 +109,17 @@ class ClientPrefs
 	
 	@saveVar public static var fpsDisplayType:String = 'Disabled';
 	
-	@saveVar public static var streamedMusic:Bool = false;
+	@saveVar public static var streamedMusic:Bool = #if switch true #else false #end;
+	
+	// Nintendo Switch specific settings --------------------------------------------------//
+	@saveVar public static var switchRumble:Bool = true;
+	@saveVar public static var switchTouchControls:Bool = true;
+	@saveVar public static var switchControlPreset:String = 'Split Classic';
+	@saveVar public static var switchCpuBoost:Bool = true;
+	@saveVar public static var switchPerfOverlay:Bool = true;
+	@saveVar public static var switchSkipSong:Bool = false;
+	@saveVar public static var switchOverlayX:Float = 10;
+	@saveVar public static var switchOverlayY:Float = 10;
 	
 	@saveVar public static var autoPause:Bool = true;
 	
@@ -295,11 +314,19 @@ class ClientPrefs
 	}
 	
 	@saveVar(false, false) public static var gamepadBinds:Map<Action, Array<FlxGamepadInputID>> = [
+		#if switch
+		'note_left' => [DPAD_LEFT, Y],
+		'note_down' => [DPAD_DOWN, B],
+		'note_up' => [DPAD_UP, X],
+		'note_right' => [DPAD_RIGHT, A],
+		'note_taunt' => [LEFT_SHOULDER, RIGHT_SHOULDER],
+		#else
 		'note_up' => [DPAD_UP, Y],
 		'note_down' => [DPAD_DOWN, A],
 		'note_left' => [DPAD_LEFT, X],
 		'note_right' => [DPAD_RIGHT, B],
 		'note_taunt' => [LEFT_SHOULDER, NONE],
+		#end
 	];
 	
 	public static var defaultGamepadBinds:Map<Action, Array<FlxGamepadInputID>> = null;
@@ -343,6 +370,15 @@ class ClientPrefs
 	public static var volumeUpKeys:Array<FlxKey> = [FlxKey.NUMPADPLUS, FlxKey.PLUS];
 	
 	public static final maxBackups:Int = 10;
+
+	private static function saveFileName():String
+	{
+		#if switch
+		return 'ImpostorLegacy';
+		#else
+		return @:privateAccess FlxSave.validate(FlxG.stage.application.meta.get('file'));
+		#end
+	}
 	
 	public static function flush()
 	{
@@ -357,7 +393,10 @@ class ClientPrefs
 		
 		backupSave();
 		
-		FlxG.save.flush();
+		final saved = FlxG.save.flush();
+		#if switch
+		if (!saved) funkin.backend.Logger.log('Save write failed: ${SaveUtil.getPath("", saveFileName() + "/funkin")}', funkin.backend.Logger.Severity.ERROR);
+		#end
 	}
 	
 	public static function flushControls():Void
@@ -365,7 +404,10 @@ class ClientPrefs
 		var save:FlxSave = getControlsSave(); // Placing this in a separate save so that it can be manually deleted without removing your Score and stuff
 		save.data.customControls = keyBinds;
 		save.data.customGamepadControls = gamepadBinds;
-		save.close();
+		final saved = save.close();
+		#if switch
+		if (!saved) funkin.backend.Logger.log('Controls save write failed', funkin.backend.Logger.Severity.ERROR);
+		#end
 	}
 	
 	public static inline function getControlsSave():FlxSave
@@ -382,7 +424,7 @@ class ClientPrefs
 	
 	public static function backupSave(name:String = 'funkin'):Void // surely theres better ways right but whatever
 	{
-		final path:String = SaveUtil.getPath('', FlxG.stage.application.meta.get('file') + '/$name');
+		final path:String = SaveUtil.getPath('', saveFileName() + '/$name');
 		final sav = path.withoutExtension();
 		
 		if (FileSystem.exists(path))
@@ -422,8 +464,8 @@ class ClientPrefs
 	
 	public static function tryBindingSave(name:String = 'funkin'):Void
 	{
-		FlxG.save.bind(name, CoolUtil.getSavePath(), function(data:String, exception:haxe.Exception) {
-			final file = @:privateAccess FlxSave.validate(FlxG.stage.application.meta.get('file'));
+		final bound = FlxG.save.bind(name, CoolUtil.getSavePath(), function(data:String, exception:haxe.Exception) {
+			final file = saveFileName();
 			final path = SaveUtil.getPath('', '$file/$name');
 			
 			if (FileSystem.exists(path))
@@ -438,11 +480,14 @@ class ClientPrefs
 			
 			return attemptLoadBackup(name);
 		});
+		#if switch
+		funkin.backend.Logger.log('Save bound=$bound path=${SaveUtil.getPath("", saveFileName() + "/" + name)}', bound ? funkin.backend.Logger.Severity.NOTICE : funkin.backend.Logger.Severity.ERROR);
+		#end
 	}
 	
 	public static function attemptLoadBackup(name:String = 'funkin'):Dynamic
 	{
-		final path:String = SaveUtil.getPath('', FlxG.stage.application.meta.get('file') + '/funkin');
+		final path:String = SaveUtil.getPath('', saveFileName() + '/funkin');
 		final sav = path.withoutExtension();
 		
 		var backupSave:FlxSave = new FlxSave();
@@ -536,6 +581,23 @@ class ClientPrefs
 		var save:FlxSave = getControlsSave();
 		if (save.data?.customControls is haxe.ds.StringMap) CoolUtil.copyMapValues(save.data.customControls, keyBinds);
 		if (save.data?.customGamepadControls is haxe.ds.StringMap) CoolUtil.copyMapValues(save.data.customGamepadControls, gamepadBinds);
+		#if switch
+		function hasBinds(action:Action, first:FlxGamepadInputID, second:FlxGamepadInputID):Bool
+		{
+			final binds = gamepadBinds.get(action);
+			return binds != null && binds.length == 2 && binds[0] == first && binds[1] == second;
+		}
+
+		if (switchControlPreset == 'Split Classic'
+			&& hasBinds(Action.NOTE_LEFT, DPAD_LEFT, LEFT_TRIGGER)
+			&& hasBinds(Action.NOTE_DOWN, DPAD_DOWN, Y)
+			&& hasBinds(Action.NOTE_UP, DPAD_UP, X)
+			&& hasBinds(Action.NOTE_RIGHT, DPAD_RIGHT, A))
+		{
+			gamepadBinds.set(Action.NOTE_LEFT, [DPAD_LEFT, Y]);
+			gamepadBinds.set(Action.NOTE_DOWN, [DPAD_DOWN, B]);
+		}
+		#end
 		reloadControls();
 		save.destroy();
 	}
@@ -581,7 +643,13 @@ class ClientPrefs
 	
 	public static function updateVsyncMode()
 	{
+		#if !switch
+		#if switch
+		FlxG.stage.window.vsyncMode = ClientPrefs.vsyncMode;
+		#else
 		FlxG.stage.window.setVSyncMode(ClientPrefs.vsyncMode);
+		#end
+		#end
 	}
 	
 	public static function copyKey(arrayToCopy:Array<FlxKey>):Array<FlxKey>
@@ -642,7 +710,9 @@ class ClientPrefs
 	{
 		discordRPC = now;
 		
+		#if DISCORD_ALLOWED
 		funkin.api.DiscordClient.check();
+		#end
 		
 		return now;
 	}
@@ -656,8 +726,13 @@ private class SaveUtil
 		// Avoid ever putting .sol files directly in AppData
 		if (localPath == "") localPath = getDefaultLocalPath();
 		
+		#if switch
+		var path = funkin.nx.SwitchSystem.SAVES_DIR + '/' + localPath + '/';
+		funkin.nx.SwitchSystem.ensureDir(path);
+		#else
 		var directory = lime.system.System.applicationStorageDirectory;
 		var path = haxe.io.Path.normalize('$directory/../../../$localPath') + "/";
+		#end
 		
 		name = StringTools.replace(name, "//", "/");
 		name = StringTools.replace(name, "//", "/");
@@ -690,11 +765,15 @@ private class SaveUtil
 	
 	public static function getDefaultLocalPath()
 	{
+		#if switch
+		return 'MotorFrog';
+		#else
 		var meta = openfl.Lib.current.stage.application.meta;
 		var path = meta["company"];
 		if (path == null || path == "") path = "HaxeFlixel";
 		else path = FlxSave.validate(path);
 		
 		return path;
+		#end
 	}
 }

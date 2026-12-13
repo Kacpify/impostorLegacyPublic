@@ -3,10 +3,17 @@ package funkin.backend;
 import crowplexus.iris.ErrorSeverity;
 
 import haxe.PosInfos;
+import haxe.Timer;
 
 using funkin.backend.Logger.Ansi;
 
 import funkin.backend.plugins.DebugTextPlugin;
+import flixel.FlxG;
+
+#if sys
+import sys.io.File;
+import haxe.io.Output;
+#end
 
 enum abstract Severity(Int) to Int
 {
@@ -45,6 +52,162 @@ enum abstract Severity(Int) to Int
  */
 class Logger
 {
+	public static var runLogPath(default, null):Null<String> = null;
+
+	#if (sys && switch)
+	static final MAX_RUN_LOG_CHARS:Int = 2 * 1024 * 1024;
+	static var runLogOutput:Null<Output> = null;
+	static var runLogPending:Array<String> = [];
+	static var runLogChars:Int = 0;
+	static var runLogLimitReached:Bool = false;
+	static var runLogLastFlush:Float = 0;
+	static var performanceMonitorStarted:Bool = false;
+	static var performanceWindowStart:Float = 0;
+	static var lastFrameTime:Float = 0;
+	static var performanceFrameCount:Int = 0;
+	static var maxFrameTime:Float = 0;
+	#end
+
+	public static function startRunLog():Void
+	{
+		#if (sys && switch)
+		if (runLogOutput != null) return;
+
+		final logDirectory = '${funkin.nx.SwitchSystem.ROOT_DIR}/logs';
+		funkin.nx.SwitchSystem.ensureDir(logDirectory);
+		final path = '$logDirectory/run_${Date.now().getTime()}.log';
+		runLogPath = path;
+
+		try
+		{
+			runLogOutput = File.write(path);
+			runLogLastFlush = Timer.stamp();
+			writeRunLog('=== VS Impostor Legacy run started: ${Date.now()} ===');
+			writeRunLog('Run log path: $path');
+			flushRunLog();
+			haxe.Log.trace = function(value:Dynamic, ?infos:PosInfos):Void
+			{
+				final output = haxe.Log.formatOutput(value, infos);
+				writeRunLog('[TRACE] $output');
+				Sys.println(output);
+			};
+		}
+		catch (e:Dynamic)
+		{
+			runLogOutput = null;
+			Sys.println('Failed to start run log at "$path": $e');
+		}
+		#end
+	}
+
+	public static function writeRunLog(message:String):Void
+	{
+		#if (sys && switch)
+		if (runLogOutput == null || runLogLimitReached) return;
+
+		final remaining = MAX_RUN_LOG_CHARS - runLogChars;
+		final line = '$message\n';
+		if (line.length > remaining)
+		{
+			final marker = '\n[run log reached its 2 MiB limit]\n';
+			if (remaining >= marker.length) runLogPending.push(marker);
+			flushRunLog();
+			runLogLimitReached = true;
+			return;
+		}
+
+		runLogPending.push(line);
+		runLogChars += line.length;
+		if (runLogPending.length >= 32 || Timer.stamp() - runLogLastFlush >= 1)
+		{
+			flushRunLog();
+		}
+		#end
+	}
+
+	public static function flushRunLog():Void
+	{
+		#if (sys && switch)
+		if (runLogOutput == null || runLogPending.length == 0) return;
+
+		try
+		{
+			runLogOutput.writeString(runLogPending.join(''));
+			runLogOutput.flush();
+			runLogPending.resize(0);
+			runLogLastFlush = Timer.stamp();
+		}
+		catch (e:Dynamic)
+		{
+			Sys.println('Failed writing run log "$runLogPath": $e');
+			final failedOutput = runLogOutput;
+			runLogOutput = null;
+			runLogPending.resize(0);
+			if (failedOutput != null)
+			{
+				try
+				{
+					failedOutput.close();
+				}
+				catch (closeError:Dynamic)
+				{
+					Sys.println('Failed closing run log "$runLogPath": $closeError');
+				}
+			}
+		}
+		#end
+	}
+
+	public static function startPerformanceMonitor():Void
+	{
+		#if (sys && switch)
+		if (performanceMonitorStarted) return;
+		performanceMonitorStarted = true;
+		performanceWindowStart = Timer.stamp();
+		lastFrameTime = performanceWindowStart;
+		FlxG.signals.postUpdate.add(samplePerformance);
+		#end
+	}
+
+	static function samplePerformance():Void
+	{
+		#if (sys && switch)
+		final now = Timer.stamp();
+		final frameTime = now - lastFrameTime;
+		if (frameTime > maxFrameTime) maxFrameTime = frameTime;
+		lastFrameTime = now;
+		performanceFrameCount++;
+
+		final windowLength = now - performanceWindowStart;
+		if (windowLength >= 5)
+		{
+			final currentState = FlxG.state == null ? 'N/A' : Type.getClassName(Type.getClass(FlxG.state));
+			final fps = Math.round(performanceFrameCount / windowLength * 10) / 10;
+			log('PERF fps=$fps maxFrameMs=${Math.round(maxFrameTime * 1000)} state=$currentState', NOTICE);
+			performanceWindowStart = now;
+			performanceFrameCount = 0;
+			maxFrameTime = 0;
+		}
+		#end
+	}
+
+	public static function closeRunLog():Void
+	{
+		#if (sys && switch)
+		flushRunLog();
+		if (runLogOutput == null) return;
+		try
+		{
+			runLogOutput.close();
+		}
+		catch (e:Dynamic)
+		{
+			Sys.println('Failed closing run log "$runLogPath": $e');
+		}
+		runLogOutput = null;
+		#end
+	}
+
 	/**
 	 * Primary `trace` function
 	 * @param data The value to trace
@@ -81,6 +244,9 @@ class Logger
 		#if !FORCED_ANSI
 		output = output.stripColor();
 		#end
+
+		writeRunLog(output);
+		if (severity == WARN || severity == ERROR) flushRunLog();
 		
 		#if sys
 		Sys.println(output);
@@ -117,22 +283,35 @@ class Logger
 		}
 	}
 	
-	public static function writeDump(content:String, folder:String, fileName:String) // this isnt really a log.
+	public static function writeDump(content:String, folder:String, fileName:String):Null<String> // this isnt really a log.
 	{
 		#if sys
+		#if switch
+		if (folder != null && !folder.startsWith('sdmc:/'))
+		{
+			folder = funkin.nx.SwitchSystem.ROOT_DIR + '/' + folder;
+		}
+		funkin.nx.SwitchSystem.ensureDir(folder);
+		#else
 		if (!FileSystem.exists(folder) && !FileSystem.isDirectory(folder))
 		{
 			FileSystem.createDirectory(folder);
 		}
+		#end
 		
 		final dumpPath = '$folder/$fileName' + '_' + Paths.sanitize(Date.now().toString()).replace(':', '_') + '.txt';
 		
 		try
 		{
 			File.saveContent(dumpPath, content);
+			return dumpPath;
 		}
-		catch (e) {}
+		catch (e)
+		{
+			log('Failed to write dump at "$dumpPath"\nException: $e', ERROR);
+		}
 		#end
+		return null;
 	}
 }
 
